@@ -127,7 +127,7 @@ $('#cancelProduct').onclick = resetProduct;
 onTable('#productRows', {
   edit: id => {
     const p = products.find(x => x.id === id); resetProduct(); editingProduct = id;
-    prf.elements.name.value = p.name; prf.elements.sale_price.value = p.sale_price;
+    prf.elements.name.value = p.name; prf.elements.sale_price.value = p.sale_price; prf.elements.stock.value = p.stock;
     p.recipe.forEach(r => addRecipeRow(r.material_id, r.quantity));
     $('#saveProduct').textContent = 'Salvar alterações'; $('#cancelProduct').hidden = false; focusForm(prf);
   },
@@ -152,7 +152,7 @@ const loadProducts = guard(async () => {
 prf.onsubmit = guard(async e => {
   e.preventDefault();
   await api('/products' + (editingProduct ? '/' + editingProduct : ''), { method: editingProduct ? 'PUT' : 'POST',
-    body: { name: prf.elements.name.value, sale_price: prf.elements.sale_price.value, recipe: readRecipe() } });
+    body: { name: prf.elements.name.value, sale_price: prf.elements.sale_price.value, stock: prf.elements.stock.value, recipe: readRecipe() } });
   say(editingProduct ? 'Produto atualizado.' : 'Produto cadastrado.');
   resetProduct(); loadProducts();
 });
@@ -276,4 +276,4 @@ sf.onsubmit = guard(async e => {
 
 /* recarrega os dados ao abrir cada aba */
 const loaders = { materials: loadMaterials, products: loadProducts, production: loadProduction, sales: loadSales };
-document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => loaders[b.dataset.panel]?.()));
+document.querySelectorAll('.nav[data-panel]').forEach(b => b.addEventListener('click', () => loaders[b.dataset.panel]?.()));
