@@ -16,6 +16,7 @@ router.get('/', async (req, res) => {
 function checkBody(b) {
   if (!b.name?.trim()) return 'Informe o nome do produto.';
   if (!(Number(b.sale_price) >= 0) || b.sale_price === '') return 'Informe o preço de venda.';
+  if (b.stock !== undefined && b.stock !== null && b.stock !== '' && !(Number.isInteger(Number(b.stock)) && Number(b.stock) >= 0)) return 'O estoque deve ser um número inteiro, zero ou maior.';
   const rec = b.recipe;
   if (!Array.isArray(rec) || !rec.length) return 'Adicione pelo menos um insumo na receita.';
   const ids = new Set();
@@ -38,8 +39,10 @@ async function save(req, res, id) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    if (id) await conn.query('UPDATE products SET name = ?, sale_price = ? WHERE id = ?', [req.body.name.trim(), req.body.sale_price, id]);
-    else { const [r] = await conn.query('INSERT INTO products (name, sale_price) VALUES (?, ?)', [req.body.name.trim(), req.body.sale_price]); id = r.insertId; }
+    // estoque: em branco = não mexe (editar) ou começa em 0 (novo produto)
+    const stock = req.body.stock === '' || req.body.stock == null ? null : Number(req.body.stock);
+    if (id) await conn.query('UPDATE products SET name = ?, sale_price = ?, stock = COALESCE(?, stock) WHERE id = ?', [req.body.name.trim(), req.body.sale_price, stock, id]);
+    else { const [r] = await conn.query('INSERT INTO products (name, sale_price, stock) VALUES (?, ?, ?)', [req.body.name.trim(), req.body.sale_price, stock ?? 0]); id = r.insertId; }
     await saveRecipe(conn, id, req.body.recipe);
     await conn.commit();
     res.status(201).json({ id });
