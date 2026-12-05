@@ -101,3 +101,13 @@ CREATE TABLE IF NOT EXISTS expenses (
   amount DECIMAL(10,2) NOT NULL,
   spent_at DATE NOT NULL
 );
+
+-- Quanto de cada insumo foi gasto em cada produção (permite desfazer/editar com exatidão)
+CREATE TABLE IF NOT EXISTS production_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  production_id INT NOT NULL,
+  material_id INT NOT NULL,
+  quantity DECIMAL(12,3) NOT NULL,
+  FOREIGN KEY (production_id) REFERENCES productions(id) ON DELETE CASCADE,
+  FOREIGN KEY (material_id) REFERENCES raw_materials(id)
+);
