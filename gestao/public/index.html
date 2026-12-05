@@ -3,16 +3,19 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Gestão · Ritmálya Aromas</title><link rel="icon" href="/assets/img/logo.png">
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="css/styles.css">
 </head><body>
   <header class="admin-head">
-    <span class="brand"><img src="/assets/img/logo.png" alt=""><strong style="font-family:var(--font-title);font-size:1.3rem">Gestão Ritmálya</strong></span>
-    <div><span id="who"></span> <button class="link-btn" id="logout">Sair</button></div>
+    <span class="brand"><img src="/assets/img/logo.png" alt=""><strong class="brand-title">Gestão Ritmálya</strong></span>
+    <div class="who-box"><span id="who"></span> <button class="link-btn" id="logout">Sair</button></div>
   </header>
   <main class="page">
     <div class="tabs" role="tablist">
       <button class="active" data-panel="summary">Resumo</button>
       <button data-panel="materials">Matérias-primas</button>
+      <button data-panel="products">Produtos</button>
+      <button data-panel="production">Produção</button>
+      <button data-panel="sales">Vendas</button>
     </div>
     <div class="msg" id="msg" role="status" style="margin-top:12px"></div>
 
@@ -23,24 +26,83 @@
 
     <section class="panel" id="materials">
       <form class="form-grid" id="materialForm">
-        <label class="field"><span>Nova matéria-prima</span><input name="name" required placeholder="Ex.: Base de glicerina"></label>
+        <label class="field"><span>Matéria-prima</span><input name="name" required placeholder="Ex.: Base de glicerina"></label>
         <label class="field"><span>Unidade</span><select name="unit"><option>g</option><option>kg</option><option>ml</option><option>l</option><option>un</option></select></label>
         <label class="field"><span>Estoque mínimo (alerta)</span><input name="min_stock" type="number" step="0.001" min="0" value="0"></label>
-        <div class="form-actions"><button class="btn red">Cadastrar</button></div>
+        <label class="field" id="stockField" hidden><span>Estoque atual (acerto de contagem)</span><input name="stock" type="number" step="0.001" min="0"></label>
+        <div class="form-actions"><button class="btn red" id="materialSave">Cadastrar</button>
+          <button class="btn outline" type="button" id="materialCancel" hidden>Cancelar edição</button></div>
       </form>
       <form class="form-grid" id="purchaseForm">
         <label class="field"><span>Registrar compra de</span><select name="material_id" required></select></label>
         <label class="field"><span>Quantidade comprada</span><input name="quantity" type="number" step="0.001" min="0" required></label>
         <label class="field"><span>Valor pago (R$)</span><input name="total_price" type="number" step="0.01" min="0" required></label>
         <label class="field"><span>Data</span><input name="purchased_at" type="date"></label>
-        <div class="form-actions"><button class="btn">Registrar compra</button></div>
+        <div class="form-actions"><button class="btn" id="purchaseSave">Registrar compra</button>
+          <button class="btn outline" type="button" id="purchaseCancel" hidden>Cancelar edição</button></div>
+      </form>
+      <h2 class="sub">Estoque</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Matéria-prima</th><th>Estoque</th><th class="hide-sm">Mínimo</th><th>Custo médio</th><th class="hide-sm">Valor em estoque</th><th>Ações</th></tr></thead>
+        <tbody id="materialRows"></tbody></table></div>
+      <h2 class="sub">Compras registradas</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Data</th><th>Matéria-prima</th><th>Quantidade</th><th>Valor pago</th><th>Ações</th></tr></thead>
+        <tbody id="purchaseRows"></tbody></table></div>
+    </section>
+
+    <section class="panel" id="products">
+      <form class="form-grid" id="productForm">
+        <label class="field"><span>Nome do produto</span><input name="name" required placeholder="Ex.: Sabonete de lavanda"></label>
+        <label class="field"><span>Preço de venda (R$)</span><input name="sale_price" type="number" step="0.01" min="0" required></label>
+        <div class="wide"><strong>Receita (insumos usados em 1 unidade)</strong>
+          <p class="hint">Escolha cada insumo e quanto dele vai em <u>um</u> sabonete. O custo é calculado sozinho.</p>
+          <div id="recipeRows" style="display:grid;gap:8px;margin:10px 0"></div>
+          <button type="button" class="btn outline" id="addRecipeRow">+ Adicionar insumo</button>
+          <p>Custo estimado por unidade: <strong id="costPreview">R$ 0,00</strong></p></div>
+        <div class="form-actions"><button class="btn red" id="saveProduct">Salvar produto</button>
+          <button class="btn outline" type="button" id="cancelProduct" hidden>Cancelar edição</button></div>
       </form>
       <div class="table-wrap"><table>
-        <thead><tr><th>Matéria-prima</th><th>Estoque</th><th>Mínimo</th><th>Custo médio</th><th>Valor em estoque</th></tr></thead>
-        <tbody id="materialRows"></tbody>
-      </table></div>
+        <thead><tr><th>Produto</th><th class="hide-sm">Custo</th><th>Preço</th><th class="hide-sm">Margem</th><th>Em estoque</th><th>Ações</th></tr></thead>
+        <tbody id="productRows"></tbody></table></div>
+    </section>
+
+    <section class="panel" id="production">
+      <form class="form-grid" id="productionForm">
+        <label class="field"><span>Produto fabricado</span><select name="product_id" required></select></label>
+        <label class="field"><span>Quantidade produzida</span><input name="quantity" type="number" min="1" step="1" required></label>
+        <label class="field"><span>Data</span><input name="produced_at" type="date"></label>
+        <div class="form-actions"><button class="btn red" id="productionSave">Registrar produção</button>
+          <button class="btn outline" type="button" id="productionCancel" hidden>Cancelar edição</button></div>
+        <p class="wide hint">Ao registrar, os insumos da receita saem do estoque e os sabonetes prontos entram. Editar ou excluir uma produção desfaz isso corretamente.</p>
+      </form>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Data</th><th>Produto</th><th>Quantidade</th><th class="hide-sm">Custo total</th><th>Ações</th></tr></thead>
+        <tbody id="productionRows"></tbody></table></div>
+    </section>
+
+    <section class="panel" id="sales">
+      <form class="form-grid" id="saleForm">
+        <label class="field"><span>Data</span><input name="sold_at" type="date"></label>
+        <label class="field"><span>Cliente (opcional)</span><input name="customer"></label>
+        <label class="field"><span>Pagamento</span><select name="payment_method"><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Outro</option></select></label>
+        <div class="wide"><strong>Itens vendidos</strong>
+          <p class="hint">Cada linha é um produto vendido. Para vender mais de um tipo de sabonete na mesma venda, clique em “+ Adicionar produto”.</p>
+          <p id="saleHint" class="msg" role="status"></p>
+          <div class="sale-row sale-head" aria-hidden="true"><span>Produto</span><span>Qtd.</span><span>Valor unitário (R$)</span><span></span></div>
+          <div id="saleRows" style="display:grid;gap:8px;margin:10px 0"></div>
+          <button type="button" class="btn outline" id="addSaleRow">+ Adicionar produto</button>
+          <p>Total: <strong id="saleTotal">R$ 0,00</strong></p></div>
+        <div class="form-actions"><button class="btn red" id="saleSave">Registrar venda</button>
+          <button class="btn outline" type="button" id="saleCancel" hidden>Cancelar edição</button></div>
+      </form>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Data</th><th>Cliente</th><th>Itens</th><th class="hide-sm">Pagamento</th><th>Total</th><th>Ações</th></tr></thead>
+        <tbody id="saleList"></tbody></table></div>
     </section>
   </main>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/modules.js"></script>
 </body></html>

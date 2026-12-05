@@ -159,3 +159,56 @@ td img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
 .kpi strong { display: block; font-family: var(--font-title); font-size: 1.7rem; color: var(--green); }
 .kpi.neg { border-left-color: var(--hibiscus); } .kpi.neg strong { color: var(--hibiscus-deep); }
 .warn { background: #fff4dc; border: 1px solid var(--gold); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; }
+.recipe-row { display: grid; grid-template-columns: 2fr 1fr 40px auto; gap: 8px; align-items: center; }
+.recipe-row select, .recipe-row input { border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 10px; background: #fff; }
+.sale-row { display: grid; grid-template-columns: 2fr 90px 120px auto; gap: 8px; align-items: center; }
+.sale-row select, .sale-row input { border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 10px; background: #fff; }
+@media (max-width: 860px) { .recipe-row, .sale-row { grid-template-columns: 1fr 1fr; } }
+.hint { color: var(--muted); font-size: .9rem; margin: 4px 0 8px; }
+.sale-head { color: var(--muted); font-size: .82rem; margin-top: 6px; }
+@media (max-width: 860px) { .sale-head { display: none; } }
+
+/* ---------- ajustes de tabelas e celular ---------- */
+html, body { max-width: 100%; overflow-x: hidden; }
+.brand-title { font-family: var(--font-title); font-size: 1.3rem; }
+.sub { color: var(--green); font-size: 1.3rem; margin: 26px 0 10px; }
+.tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { white-space: nowrap; flex: 0 0 auto; }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; }
+.field input[type=date] { min-height: 44px; }
+.table-wrap table { min-width: 560px; }
+.actions { white-space: nowrap; }
+@media (max-width: 860px) {
+  .admin-head { gap: 8px; }
+  .admin-head .brand { gap: 8px; min-width: 0; }
+  .brand-title { font-size: 1.05rem; }
+  .btn { min-height: 44px; }
+  .mini { padding: 8px 12px; }
+  .form-grid { padding: 14px; }
+  .recipe-row select, .sale-row select { grid-column: 1 / -1; }
+  .kpi strong { font-size: 1.45rem; }
+}
+@media (max-width: 520px) { #who { display: none; } }
+
+/* ---------- tabelas e linhas de formulário no celular (2ª passada) ---------- */
+.act { display: flex; gap: 6px; }
+.recipe-row > *, .sale-row > * { min-width: 0; }
+.recipe-row select, .sale-row select { width: 100%; }
+@media (max-width: 860px) {
+  .table-wrap table { min-width: 0; }
+  th, td { padding: 8px 6px; font-size: .86rem; }
+  .act { flex-direction: column; }
+  .recipe-row { grid-template-columns: 1fr auto 44px; }
+  .sale-row { grid-template-columns: 1fr 1fr 44px; }
+  .recipe-row select, .sale-row select { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  th, td { padding: 8px 4px; font-size: .82rem; }
+  td .mini { padding: 6px 9px; font-size: .8rem; }
+  td.actions { width: 1%; }
+}
+.cell { display: grid; gap: 2px; }
+.cell small { display: none; color: var(--muted); font-size: .82rem; }
+@media (max-width: 860px) { .cell small { display: block; } .sale-row { align-items: end; } }
+.cell input { width: 100%; min-width: 0; }
