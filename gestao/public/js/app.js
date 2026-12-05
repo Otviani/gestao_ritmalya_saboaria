@@ -13,10 +13,30 @@ function say(text, ok = true) {
 }
 const guard = fn => async (...a) => { try { await fn(...a); } catch (e) { say(e.message, false); if (/sessão|Entre/.test(e.message)) location.href = '/login.html'; } };
 
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+// ---- menu lateral: aberto ao entrar; recolhe no computador, vira gaveta no celular (não guarda a escolha)
+const app = $('.app');
+const mobile = () => matchMedia('(max-width: 860px)').matches;
+function setDrawer(open) { app.classList.toggle('drawer-open', open); $('#openMenu').setAttribute('aria-expanded', open); }
+$('#openMenu').onclick = () => setDrawer(true);
+$('#scrim').onclick = () => setDrawer(false);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setDrawer(false); });
+$('#toggleSide').onclick = () => {
+  if (mobile()) return setDrawer(false);
+  const min = app.classList.toggle('side-min');
+  $('#toggleSide').setAttribute('aria-expanded', !min);
+};
+
+const navBtns = document.querySelectorAll('.nav[data-panel]');
+navBtns.forEach(b => b.onclick = () => {
+  navBtns.forEach(x => {
+    const on = x === b;
+    x.classList.toggle('on', on);
+    if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+  });
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === b.dataset.panel));
-  b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  $('#pageTitle').textContent = b.dataset.title;
+  if (mobile()) setDrawer(false);
+  window.scrollTo({ top: 0 });
 });
 
 const loadSummary = guard(async () => {
