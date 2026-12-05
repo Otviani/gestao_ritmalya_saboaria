@@ -16,7 +16,7 @@ async function api(path, { method = 'GET', body, form } = {}) {
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (r.status === 401 && session.token) session.clear();
-    throw new Error(data.error || 'Algo deu errado. Tente novamente.');
+    throw new Error(data.error);
   }
   return data;
 }
