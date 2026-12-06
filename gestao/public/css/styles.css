@@ -257,3 +257,5 @@ html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; } /* clip n√
 .side .brand img { width: 40px; height: 40px; }
 .side .brand-title { font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; }
 .nav.tog { width: 40px; padding: 0 9px; }
+.ver { padding: 0 13px 8px; font-size: .75rem; opacity: .6; white-space: nowrap; }
+@media (min-width: 861px) { .side-min .side .ver { display: none; } }
