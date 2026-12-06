@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const pool = require('../db');
 const { auth } = require('../middleware/auth');
+const { HIDE_PRODUCT, safePurge } = require('../middleware/cleanup');
 router.use(auth);
 
 const COST = `COALESCE((SELECT SUM(r.quantity * m.avg_cost) FROM product_recipes r
@@ -57,10 +58,11 @@ router.post('/', (req, res) => save(req, res, null));
 router.put('/:id', (req, res) => save(req, res, req.params.id));
 
 router.delete('/:id', async (req, res) => {
-  try { await pool.query('DELETE FROM products WHERE id = ?', [req.params.id]); res.json({ ok: true }); }
+  try { await pool.query('DELETE FROM products WHERE id = ?', [req.params.id]); await safePurge(pool); res.json({ ok: true }); }
   catch (e) {
     if (e.code !== 'ER_ROW_IS_REFERENCED_2') { console.error(e); return res.status(500).json({ error: 'Não foi possível excluir.' }); }
-    await pool.query('UPDATE products SET active = 0 WHERE id = ?', [req.params.id]); // já tem histórico
+    await pool.query(HIDE_PRODUCT, [req.params.id]); // já tem histórico: esconde e libera o nome
+    await safePurge(pool);
     res.json({ ok: true, deactivated: true });
   }
 });
