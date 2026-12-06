@@ -7,6 +7,10 @@ app.use(express.json());
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// a tela confere esta versão para avisar quando o servidor está desatualizado
+const { version } = require('./package.json');
+app.get('/api/version', (req, res) => res.json({ version }));
+
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/materials', require('./routes/materials'));
