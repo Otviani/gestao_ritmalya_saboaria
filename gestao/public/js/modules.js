@@ -14,16 +14,18 @@ async function refreshData() { [materials, products] = await Promise.all([api('/
 
 /* ================= matérias-primas ================= */
 const mf = $('#materialForm');
-let editingMaterial = null;
+let editingMaterial = null, materialStockAtOpen = null; // estoque como estava ao abrir a edição
 function resetMaterial() {
-  editingMaterial = null; mf.reset(); $('#stockField').hidden = true;
+  editingMaterial = null; materialStockAtOpen = null; mf.reset(); $('#stockField').hidden = true;
   $('#materialSave').textContent = 'Cadastrar'; $('#materialCancel').hidden = true;
 }
 $('#materialCancel').onclick = resetMaterial;
 
 mf.onsubmit = guard(async e => {
   e.preventDefault();
-  const body = { name: mf.elements.name.value, unit: mf.elements.unit.value, min_stock: mf.elements.min_stock.value, stock: mf.elements.stock.value };
+  // só envia o estoque se ela mudou o número; senão um formulário aberto há tempo desfaria vendas/produções feitas nesse meio tempo
+  const stockChanged = !editingMaterial || mf.elements.stock.value !== materialStockAtOpen;
+  const body = { name: mf.elements.name.value, unit: mf.elements.unit.value, min_stock: mf.elements.min_stock.value, stock: stockChanged ? mf.elements.stock.value : '' };
   await api('/materials' + (editingMaterial ? '/' + editingMaterial : ''), { method: editingMaterial ? 'PUT' : 'POST', body });
   say(editingMaterial ? 'Matéria-prima atualizada.' : 'Matéria-prima cadastrada.');
   resetMaterial(); loadMaterials(); loadSummary();
@@ -32,7 +34,7 @@ mf.onsubmit = guard(async e => {
 onTable('#materialRows', {
   edit: id => {
     const m = materials.find(x => x.id === id); resetMaterial(); editingMaterial = id;
-    mf.elements.name.value = m.name; mf.elements.unit.value = m.unit; mf.elements.min_stock.value = m.min_stock; mf.elements.stock.value = m.stock;
+    mf.elements.name.value = m.name; mf.elements.unit.value = m.unit; mf.elements.min_stock.value = m.min_stock; mf.elements.stock.value = m.stock; materialStockAtOpen = mf.elements.stock.value;
     $('#stockField').hidden = false; $('#materialSave').textContent = 'Salvar alterações'; $('#materialCancel').hidden = false; focusForm(mf);
   },
   del: async id => {
@@ -93,7 +95,7 @@ const loadMaterials = guard(async () => {
 
 /* ================= produtos e receita ================= */
 const recipeBox = $('#recipeRows');
-let editingProduct = null;
+let editingProduct = null, productStockAtOpen = null; // estoque como estava ao abrir a edição
 
 function readRecipe() { return [...recipeBox.children].map(r => ({ material_id: r.querySelector('select').value, quantity: r.querySelector('input').value })); }
 function costPreview() {
@@ -119,7 +121,7 @@ $('#addRecipeRow').onclick = () => addRecipeRow();
 
 const prf = $('#productForm');
 function resetProduct() {
-  editingProduct = null; prf.reset(); recipeBox.innerHTML = ''; costPreview();
+  editingProduct = null; productStockAtOpen = null; prf.reset(); recipeBox.innerHTML = ''; costPreview();
   $('#saveProduct').textContent = 'Salvar produto'; $('#cancelProduct').hidden = true;
 }
 $('#cancelProduct').onclick = resetProduct;
@@ -127,7 +129,7 @@ $('#cancelProduct').onclick = resetProduct;
 onTable('#productRows', {
   edit: id => {
     const p = products.find(x => x.id === id); resetProduct(); editingProduct = id;
-    prf.elements.name.value = p.name; prf.elements.sale_price.value = p.sale_price; prf.elements.stock.value = p.stock;
+    prf.elements.name.value = p.name; prf.elements.sale_price.value = p.sale_price; prf.elements.stock.value = p.stock; productStockAtOpen = prf.elements.stock.value;
     p.recipe.forEach(r => addRecipeRow(r.material_id, r.quantity));
     $('#saveProduct').textContent = 'Salvar alterações'; $('#cancelProduct').hidden = false; focusForm(prf);
   },
@@ -152,7 +154,9 @@ const loadProducts = guard(async () => {
 prf.onsubmit = guard(async e => {
   e.preventDefault();
   await api('/products' + (editingProduct ? '/' + editingProduct : ''), { method: editingProduct ? 'PUT' : 'POST',
-    body: { name: prf.elements.name.value, sale_price: prf.elements.sale_price.value, stock: prf.elements.stock.value, recipe: readRecipe() } });
+    body: { name: prf.elements.name.value, sale_price: prf.elements.sale_price.value,
+      stock: editingProduct && prf.elements.stock.value === productStockAtOpen ? '' : prf.elements.stock.value, // sem mudança = não mexe no estoque
+      recipe: readRecipe() } });
   say(editingProduct ? 'Produto atualizado.' : 'Produto cadastrado.');
   resetProduct(); loadProducts();
 });
