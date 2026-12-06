@@ -2,6 +2,7 @@ const router = require('express').Router();
 const pool = require('../db');
 const { auth } = require('../middleware/auth');
 const { Fail, transaction } = require('../middleware/fail');
+const { safePurge } = require('../middleware/cleanup');
 router.use(auth);
 
 const r3 = n => Number(n.toFixed(3));
@@ -73,7 +74,7 @@ router.delete('/:id', async (req, res) => {
     await conn.query('UPDATE raw_materials SET stock = ?, avg_cost = ? WHERE id = ?', [r3(Math.max(newStock, 0)), avg, it.material_id]);
     return { ok: true };
   }, 'Não foi possível excluir a compra.');
-  if (out) res.json(out);
+  if (out) { await safePurge(pool); res.json(out); }
 });
 
 module.exports = router;
