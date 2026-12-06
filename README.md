@@ -176,6 +176,8 @@ Todas as rotas, exceto o login, exigem o cabeçalho `Authorization: Bearer <toke
 
 ## Problemas comuns
 
+A tela confere sozinha se o servidor está na mesma versão (mostrada no rodapé do menu, ex.: `versão 1.5.0`). Se estiverem diferentes, aparece um aviso vermelho no topo. Ao mudar de versão, atualize a `version` do `package.json` e a constante `FRONT_VERSION` em `public/js/app.js` para o mesmo número.
+
 | Sintoma | Causa provável |
 |---|---|
 | `404 Not Found` em `/api/products`, `/api/productions` ou `/api/sales` | Arquivos desatualizados (`server.js` ou `routes/`) ou servidor não reiniciado |
