@@ -39,7 +39,7 @@ onTable('#materialRows', {
     const m = materials.find(x => x.id === id);
     if (!askDelete(`"${m.name}"`)) return;
     const r = await api('/materials/' + id, { method: 'DELETE' });
-    say(r.deactivated ? 'Esse insumo já tem histórico de compras ou produção, então foi apenas escondido.' : 'Matéria-prima excluída.');
+    say(r.deactivated ? 'Matéria-prima removida da lista. Como já tem compras ou produção, o histórico foi mantido. Você pode cadastrar o mesmo nome de novo.' : 'Matéria-prima excluída.');
     loadMaterials(); loadSummary();
   }
 });
@@ -135,7 +135,7 @@ onTable('#productRows', {
     const p = products.find(x => x.id === id);
     if (!askDelete(`o produto "${p.name}"`)) return;
     const r = await api('/products/' + id, { method: 'DELETE' });
-    say(r.deactivated ? 'Esse produto já tem histórico, então foi apenas escondido.' : 'Produto excluído.');
+    say(r.deactivated ? 'Produto removido da lista. Como já tem produção ou vendas, o histórico foi mantido. Você pode cadastrar o mesmo nome de novo.' : 'Produto excluído.');
     loadProducts(); loadSummary();
   }
 });
