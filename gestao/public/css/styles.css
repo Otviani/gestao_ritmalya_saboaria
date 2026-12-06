@@ -121,7 +121,7 @@ h1, h2, h3 { font-family: var(--font-title); font-weight: 600; margin: 0; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 18px 0; }
 .form-grid .wide { grid-column: 1 / -1; }
 .form-actions { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; }
-table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: .93rem; vertical-align: middle; }
 th { background: var(--cream); color: var(--green); }
 td img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
@@ -216,7 +216,7 @@ html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; } /* clip n√
 /* ---------- menu lateral ---------- */
 .app { display: flex; min-height: 100vh; }
 .content { flex: 1; min-width: 0; }
-.side { width: 248px; flex: none; background: var(--green); color: var(--cream); display: flex; flex-direction: column; padding: 12px; box-sizing: border-box;
+.side { width: 260px; flex: none; background: var(--green); color: var(--cream); display: flex; flex-direction: column; padding: 12px; box-sizing: border-box;
   position: sticky; top: 0; height: 100vh; align-self: flex-start; overflow-x: hidden; overflow-y: auto; transition: width .25s ease; z-index: 50; }
 .side .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
 .side .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -253,3 +253,7 @@ html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; } /* clip n√
   .mbar .brand-title { font-size: 1.1rem; }
   .page-title { font-size: 1.6rem; }
 }
+.side .brand { flex: 1; }
+.side .brand img { width: 40px; height: 40px; }
+.side .brand-title { font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; }
+.nav.tog { width: 40px; padding: 0 9px; }
