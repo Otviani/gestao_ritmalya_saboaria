@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const pool = require('../db');
 const { auth } = require('../middleware/auth');
+const { HIDE_MATERIAL, safePurge } = require('../middleware/cleanup');
 router.use(auth);
 
 router.get('/', async (req, res) => {
@@ -50,10 +51,11 @@ router.delete('/:id', async (req, res) => {
       `SELECT p.name FROM product_recipes r JOIN products p ON p.id = r.product_id
         WHERE r.material_id = ? AND p.active = 1`, [req.params.id]);
     if (used.length) return res.status(409).json({ error: `Esse insumo é usado na receita de: ${used.map(u => u.name).join(', ')}. Tire-o da receita antes de excluir.` });
-    try { await pool.query('DELETE FROM raw_materials WHERE id = ?', [req.params.id]); res.json({ ok: true }); }
+    try { await pool.query('DELETE FROM raw_materials WHERE id = ?', [req.params.id]); await safePurge(pool); res.json({ ok: true }); }
     catch (e) {
       if (e.code !== 'ER_ROW_IS_REFERENCED_2') throw e;
-      await pool.query('UPDATE raw_materials SET active = 0 WHERE id = ?', [req.params.id]); // tem histórico: só esconde
+      await pool.query(HIDE_MATERIAL, [req.params.id]); // tem histórico: esconde e libera o nome
+      await safePurge(pool);
       res.json({ ok: true, deactivated: true });
     }
   } catch (e) { console.error(e); res.status(500).json({ error: 'Não foi possível excluir.' }); }
