@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
+const { purgeHidden, renameHidden } = require('../middleware/cleanup');
 
 (async () => {
   const db = process.env.DB_NAME;
@@ -20,6 +21,8 @@ const bcrypt = require('bcryptjs');
       [process.env.ADMIN_NAME, email, await bcrypt.hash(process.env.ADMIN_PASSWORD, 10)]);
     console.log('Conta criada:', email);
   }
+  await purgeHidden(conn);   // apaga escondidos que já não têm histórico
+  await renameHidden(conn);  // libera o nome dos que ainda têm
   console.log('Banco pronto.');
   await conn.end();
 })().catch(e => { console.error(e); process.exit(1); });
