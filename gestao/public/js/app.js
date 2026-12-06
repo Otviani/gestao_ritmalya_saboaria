@@ -1,3 +1,4 @@
+const FRONT_VERSION = '1.5.0'; // mantenha igual à versão do package.json
 if (!session.token) location.href = '/login.html';
 $('#who').textContent = session.user?.name || '';
 $('#logout').onclick = () => { session.clear(); location.href = '/login.html'; };
@@ -48,9 +49,22 @@ const loadSummary = guard(async () => {
     kpi('Receita no mês', brl(d.receita_mes)) +
     kpi(d.lucro_mes < 0 ? 'Prejuízo no mês' : 'Lucro no mês', brl(d.lucro_mes), d.lucro_mes < 0) +
     kpi('Matéria-prima em estoque', brl(d.valor_estoque_materias)) +
-    kpi('Sabonetes prontos em estoque', num(d.produtos_em_estoque, 0));
+    kpi('Sabonetes prontos em estoque', d.produtos_em_estoque == null ? '—' : num(d.produtos_em_estoque, 0));
   $('#lowStock').innerHTML = d.estoque_baixo.length
     ? `<div class="warn"><strong>Estoque baixo:</strong> ${d.estoque_baixo.map(m => `${esc(m.name)} (${num(m.stock)} ${m.unit})`).join(', ')}</div>` : '';
 });
 
 loadSummary();
+
+$('#ver').textContent = 'versão ' + FRONT_VERSION;
+(async () => {
+  let msg = '';
+  try {
+    const r = await fetch('/api/version');
+    const v = r.ok ? (await r.json()).version : null;
+    if (v !== FRONT_VERSION) msg = v
+      ? `O servidor está na versão ${v} e a tela na ${FRONT_VERSION}.`
+      : 'O servidor que está rodando é mais antigo que a tela.';
+  } catch { msg = 'Não foi possível falar com o servidor.'; }
+  if (msg) $('#versionWarn').textContent = msg + ' Pare o servidor (Ctrl+C), confirme que copiou TODOS os arquivos do projeto (principalmente server.js e a pasta routes) e rode npm run dev de novo. Depois aperte Ctrl+F5.';
+})();
