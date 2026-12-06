@@ -106,7 +106,7 @@ O `.env` não vai para o GitHub (já está no `.gitignore`). Nunca publique senh
 ### Atualizando uma versão antiga
 
 1. Substitua os arquivos pelos novos (guarde o seu `.env`).
-2. Rode `npm run db:init` uma vez, para criar tabelas novas, se houver.
+2. Rode `npm run db:init` uma vez. Ele cria tabelas novas, se houver, e também limpa itens escondidos de versões antigas (libera os nomes e apaga os que já não têm histórico). Não apaga dados em uso.
 3. Reinicie o servidor.
 
 ## Usando pelo celular
@@ -146,7 +146,13 @@ Se uma produção ou compra for editada ou excluída, os insumos e os sabonetes 
 | `suppliers` | Fornecedores (tabela pronta, sem tela ainda) |
 | `expenses` | Investimentos e despesas (tabela pronta, sem tela ainda) |
 
-As tabelas são relacionadas por chaves estrangeiras. Itens com histórico (por exemplo, um produto já vendido) não são apagados de verdade: são apenas escondidos, para não perder o histórico.
+As tabelas são relacionadas por chaves estrangeiras. Por isso, um item com histórico (uma matéria-prima já comprada, um produto já vendido) **não pode ser apagado de verdade**, senão as compras, produções e vendas antigas ficariam sem referência. Nesse caso o sistema:
+
+1. **esconde** o item da lista (`active = 0`) e muda o nome dele para algo como `Base (excluído #3)`, o que **libera o nome** para ser cadastrado de novo;
+2. mantém o histórico intacto, mostrando o nome marcado;
+3. **apaga de verdade** o item escondido quando o último registro do histórico dele é excluído.
+
+Itens sem nenhum histórico são apagados direto.
 
 ## API
 
@@ -188,4 +194,4 @@ Todas as rotas, exceto o login, exigem o cabeçalho `Authorization: Bearer <toke
 
 ## Autoria
 
-Projeto desenvolvido por Vinicius para a saboaria Ritmálya Aromas de Maria Clara.
+Projeto desenvolvido por Vinicius para a saboaria Ritmálya Aromas.
