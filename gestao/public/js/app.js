@@ -1,20 +1,23 @@
-const FRONT_VERSION = '1.5.0'; // mantenha igual à versão do package.json
+const FRONT_VERSION = '2.0.0'; // mantenha igual à versão do package.json
 if (!session.token) location.href = '/login.html';
 $('#who').textContent = session.user?.name || '';
+$('#ver').textContent = 'versão ' + FRONT_VERSION;
 $('#logout').onclick = () => { session.clear(); location.href = '/login.html'; };
 
 const num = (n, d = 3) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d });
+const parse = v => parseFloat(String(v).replace(',', '.')); // aceita vírgula
 const fmtDate = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '';
 const today = () => new Date().toLocaleDateString('en-CA'); // AAAA-MM-DD no horário local
+const kpi = (label, value, neg) => `<div class="kpi ${neg ? 'neg' : ''}"><small>${label}</small><strong>${value}</strong></div>`;
 
 function say(text, ok = true) {
   const m = $('#msg'); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text;
   m.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  if (ok) setTimeout(() => { if (m.textContent === text) m.textContent = ''; }, 3500);
+  if (ok) setTimeout(() => { if (m.textContent === text) m.textContent = ''; }, 4500);
 }
 const guard = fn => async (...a) => { try { await fn(...a); } catch (e) { say(e.message, false); if (/sessão|Entre/.test(e.message)) location.href = '/login.html'; } };
 
-// ---- menu lateral: aberto ao entrar; recolhe no computador, vira gaveta no celular (não guarda a escolha)
+// ---- menu lateral: fixo, abre expandido; recolhe no computador, vira gaveta no celular (não guarda a escolha)
 const app = $('.app');
 const mobile = () => matchMedia('(max-width: 860px)').matches;
 function setDrawer(open) { app.classList.toggle('drawer-open', open); $('#openMenu').setAttribute('aria-expanded', open); }
@@ -27,36 +30,51 @@ $('#toggleSide').onclick = () => {
   $('#toggleSide').setAttribute('aria-expanded', !min);
 };
 
-const navBtns = document.querySelectorAll('.nav[data-panel]');
-navBtns.forEach(b => b.onclick = () => {
-  navBtns.forEach(x => {
-    const on = x === b;
+// ---- telas: Início, Estoque e Vendas
+const loaders = {}; // cada tela registra aqui como carregar seus dados
+function showPanel(name, opts = {}) {
+  document.querySelectorAll('.nav[data-panel]').forEach(x => {
+    const on = x.dataset.panel === name;
     x.classList.toggle('on', on);
     if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
   });
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === b.dataset.panel));
-  $('#pageTitle').textContent = b.dataset.title;
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === name));
+  $('#msg').textContent = '';
   if (mobile()) setDrawer(false);
   window.scrollTo({ top: 0 });
-});
+  loaders[name]?.(opts);
+}
+document.querySelectorAll('.nav[data-panel]').forEach(b => b.onclick = () => showPanel(b.dataset.panel));
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => showPanel(b.dataset.go, { tab: b.dataset.tab }));
 
-const loadSummary = guard(async () => {
+// ---- Início
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+loaders.home = guard(async () => {
   const d = await api('/dashboard');
-  const kpi = (label, value, neg) => `<div class="kpi ${neg ? 'neg' : ''}"><small>${label}</small><strong>${value}</strong></div>`;
-  $('#kpis').innerHTML =
-    kpi('Total investido', brl(d.investimento_total)) +
-    kpi('Vendas no mês', d.vendas_mes) +
-    kpi('Receita no mês', brl(d.receita_mes)) +
-    kpi(d.lucro_mes < 0 ? 'Prejuízo no mês' : 'Lucro no mês', brl(d.lucro_mes), d.lucro_mes < 0) +
-    kpi('Matéria-prima em estoque', brl(d.valor_estoque_materias)) +
-    kpi('Sabonetes prontos em estoque', d.produtos_em_estoque == null ? '—' : num(d.produtos_em_estoque, 0));
-  $('#lowStock').innerHTML = d.estoque_baixo.length
-    ? `<div class="warn"><strong>Estoque baixo:</strong> ${d.estoque_baixo.map(m => `${esc(m.name)} (${num(m.stock)} ${m.unit})`).join(', ')}</div>` : '';
+  $('#today').textContent = cap(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+  $('#homeKpis').innerHTML =
+    kpi('Receita do mês', brl(d.receita_mes)) +
+    kpi(d.lucro_mes < 0 ? 'Prejuízo do mês' : 'Lucro do mês', brl(d.lucro_mes), d.lucro_mes < 0) +
+    kpi('Despesas (embalagens)', brl(d.despesas_mes)) +
+    kpi('Matéria-prima comprada no mês', brl(d.compras_mes));
+  const max = Math.max(...d.meses.map(m => m.value), 1);
+  $('#chart').innerHTML = d.meses.map((m, i) => `
+    <div class="col"><span>${brl(m.value)}</span>
+      <div class="bar-v" style="height:${Math.max(4, Math.round(m.value / max * 110))}px;background:${i === d.meses.length - 1 ? 'var(--hibiscus)' : 'var(--green)'}"></div>
+      <span>${MESES[Number(m.ym.slice(5)) - 1]}</span></div>`).join('');
+  $('#alerts').innerHTML = d.alertas.length
+    ? `<div class="list-rows">${d.alertas.map(a => `<div class="row-line"><span><strong>${esc(a.name)}</strong> <span class="muted-sm">· ${a.kind}</span></span><span class="chip" style="margin:0">${num(a.qty)} un</span></div>`).join('')}</div>`
+    : '<p class="hint">Tudo em ordem: nada está acabando.</p>';
+  $('#top').innerHTML = d.mais_vendidos.length
+    ? `<div class="list-rows">${d.mais_vendidos.map(t => `<div><div class="row-line" style="border:0;padding:0"><strong>${esc(t.name)}</strong><span class="muted-sm">${t.qty} un</span></div><div class="hbar" style="width:${Math.round(t.qty / d.mais_vendidos[0].qty * 100)}%"></div></div>`).join('')}</div>`
+    : '<p class="hint">Ainda não há vendas neste mês.</p>';
+  $('#lastSales').innerHTML = d.ultimas.length
+    ? `<div class="list-rows">${d.ultimas.map(s => `<div class="row-line"><span>${fmtDate(s.sold_at).slice(0, 5)} · ${esc(s.items)}</span><strong>${brl(s.value)}</strong></div>`).join('')}</div>`
+    : '<p class="hint">Nenhuma venda registrada ainda.</p>';
 });
 
-loadSummary();
-
-$('#ver').textContent = 'versão ' + FRONT_VERSION;
+// ---- confere se o servidor é da mesma versão da tela (evita NaN, 404 e telas vazias por arquivos desatualizados)
 (async () => {
   let msg = '';
   try {
