@@ -1,0 +1,34 @@
+async function hasColumn(db, table, col) {
+  const [r] = await db.query('SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [table, col]);
+  return r.length > 0;
+}
+
+async function migrate(db) {
+  if (!(await hasColumn(db, 'products', 'cost'))) {
+    await db.query('ALTER TABLE products ADD COLUMN cost DECIMAL(10,2) NOT NULL DEFAULT 0');
+    // o custo que o produto tinha pela receita passa a ser o custo digitado
+    await db.query(`UPDATE products p SET cost = ROUND(COALESCE((SELECT SUM(r.quantity * m.avg_cost)
+      FROM product_recipes r JOIN raw_materials m ON m.id = r.material_id WHERE r.product_id = p.id), 0), 2)`);
+  }
+  if (!(await hasColumn(db, 'purchase_items', 'unit'))) {
+    await db.query("ALTER TABLE purchase_items ADD COLUMN unit VARCHAR(10) NOT NULL DEFAULT 'un'");
+    await db.query('UPDATE purchase_items pi JOIN raw_materials m ON m.id = pi.material_id SET pi.unit = m.unit');
+  }
+  await db.query(`CREATE TABLE IF NOT EXISTS packaging (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(140) NOT NULL UNIQUE,
+    stock INT NOT NULL DEFAULT 0,
+    cost DECIMAL(10,4) NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1
+  )`);
+  await db.query(`CREATE TABLE IF NOT EXISTS sale_packaging (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sale_id INT NOT NULL,
+    packaging_id INT NOT NULL,
+    quantity INT NOT NULL DEFAULT 1,
+    FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE CASCADE,
+    FOREIGN KEY (packaging_id) REFERENCES packaging(id)
+  )`);
+}
+
+module.exports = { migrate };
