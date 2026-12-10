@@ -1,199 +1,131 @@
 # Gestão · Ritmálya Aromas
 
-Sistema web de gestão para uma saboaria artesanal. Controla **matérias-primas, compras, produtos com receita, produção e vendas**, e mostra no resumo quanto foi investido, a receita e o lucro (ou prejuízo) do mês.
+Sistema web de gestão para uma saboaria artesanal, com foco em **controle financeiro e estoque**: quanto entrou, quanto saiu, quanto sobrou de lucro e o que está acabando.
 
-Foi pensado para rodar **localmente**, no computador de quem administra o negócio, sem precisar de hospedagem. Também dá para abrir pelo celular, na mesma rede Wi-Fi.
+Roda **localmente**, no computador de quem administra o negócio, sem hospedagem. Também abre pelo celular, na mesma rede Wi-Fi.
 
-## Funcionalidades
+## Telas
 
-- **Login** com e-mail e senha (senha criptografada, sessão com JWT).
-- **Resumo** com total investido, vendas, receita e lucro/prejuízo do mês, valor das matérias-primas em estoque, sabonetes prontos em estoque e aviso de estoque baixo.
-- **Matérias-primas:** cadastro com unidade (g, kg, ml, l, un) e estoque mínimo, controle de estoque e custo médio por unidade.
-- **Compras:** cada compra entra no estoque e atualiza o custo médio do insumo.
-- **Produtos com receita:** a receita diz quanto de cada insumo vai em 1 unidade; o custo do sabonete é calculado sozinho a partir do custo médio dos insumos. A tela mostra custo, preço, margem e estoque.
-- **Produção:** registrar uma fornada desconta os insumos da receita e soma nos sabonetes prontos. Se faltar algum insumo, avisa qual e quanto.
-- **Vendas:** uma venda pode ter vários produtos, com valor unitário editável (promoções). Baixa o estoque e grava o custo do dia em cada item, para o lucro antigo não mudar quando o preço do insumo mudar.
-- **Editar e excluir em todas as tabelas.** Ao editar ou excluir uma compra, produção ou venda, o estoque é refeito corretamente. Quando isso deixaria o estoque negativo, o sistema bloqueia e explica o motivo.
-- **Menu lateral** com ícones: abre expandido, recolhe para só ícones no computador e vira uma gaveta no celular.
-- **Funciona no celular** (layout responsivo).
+O menu lateral é **fixo** (não rola junto com a página), mostra o nome de quem está logada e a versão do sistema, abre expandido, recolhe para só ícones no computador e vira uma gaveta no celular.
+
+- **Início:** boas-vindas com a logo, atalhos (nova venda, registrar compra, ver estoque), receita, lucro/prejuízo, despesas e compras de matéria-prima do mês, gráfico da receita dos últimos 6 meses, alertas de estoque baixo, mais vendidos do mês e últimas vendas.
+- **Estoque**, em três abas:
+  - **Sabonetes prontos:** nome, quantidade, custo (digitado direto, sem receita) e preço de venda. Mostra a margem.
+  - **Matérias-primas:** lista de compras (Data, Item, Quantidade, Valor pago).
+  - **Embalagens:** sacolinhas, adesivos etc., com estoque e custo por unidade. Cada compra vira uma **despesa** do mês.
+- **Vendas:** números do mês (receita, custo, despesas, lucro), nova venda (toque no sabonete, quantidade, valor unitário editável, data, embalagens usadas), últimas vendas e despesas do mês.
+
+Todas as listas têm **Editar** e **Excluir**. Ao editar ou excluir uma venda, sabonetes e embalagens voltam ao estoque.
+
+## Como o sistema calcula
+
+- **Lucro do mês** = receita das vendas − custo dos sabonetes vendidos − despesas do mês.
+- **Custo** de cada venda é gravado no dia: mudar o custo do sabonete depois não altera o lucro das vendas antigas.
+- **Embalagem numa venda:** cada embalagem escolhida gasta 1 unidade por venda.
+- **Compra de embalagem:** cadastrar uma embalagem nova ou com nome já existente soma ao estoque (custo médio ponderado) e lança a despesa. Editar a quantidade na lista não lança despesa.
+- **Estoque baixo:** sabonetes com 5 unidades ou menos e embalagens com 15 ou menos.
 
 ## Tecnologias
 
-- [Node.js](https://nodejs.org/) + [Express](https://expressjs.com/)
-- [MySQL](https://www.mysql.com/) (driver `mysql2`)
-- `jsonwebtoken` (sessão), `bcryptjs` (senhas), `dotenv` (configuração)
-- Front-end em HTML, CSS e JavaScript puros (sem framework)
+Node.js + Express, MySQL (`mysql2`), `jsonwebtoken` (sessão), `bcryptjs` (senhas), `dotenv`. Front-end em HTML, CSS e JavaScript puros.
 
 ## Estrutura de pastas
 
 ```
 ritmalya-gestao/
-├── assets/
-│   └── img/logo.png          # logo da Ritmálya
-├── middleware/
-│   ├── auth.js               # verifica o login (JWT)
-│   └── fail.js               # erros esperados e transações
-├── public/                   # o que o navegador carrega
-│   ├── index.html            # sistema (menu + telas)
-│   ├── login.html
-│   ├── css/styles.css
-│   └── js/
-│       ├── api.js            # chamadas à API e utilidades
-│       ├── app.js            # menu lateral, resumo
-│       └── modules.js        # matérias-primas, compras, produtos, produção, vendas
-├── routes/                   # API
-│   ├── auth.js
-│   ├── dashboard.js
-│   ├── materials.js
-│   ├── purchases.js
-│   ├── products.js
-│   ├── productions.js
-│   └── sales.js
-├── scripts/
-│   ├── schema.sql            # tabelas do banco
-│   └── init-db.js            # cria o banco e a conta inicial
-├── db.js                     # conexão com o MySQL
-├── server.js
-├── package.json
-└── .env.example
+├── assets/img/logo.png
+├── middleware/   auth.js (login), fail.js (transações), cleanup.js (itens escondidos)
+├── public/       index.html, login.html, css/styles.css, js/ (api.js, app.js, modules.js)
+├── routes/       auth, dashboard, products, materials, purchases, packaging, expenses, sales
+├── scripts/      schema.sql, migrate.js, init-db.js
+├── db.js, server.js, package.json, .env.example
 ```
 
 ## Como rodar
 
-### Requisitos
-
-- [Node.js](https://nodejs.org/) 18 ou mais novo
-- MySQL (ou MariaDB) instalado e rodando
-
-### Passo a passo
+Requisitos: Node.js 18+ e MySQL (ou MariaDB) rodando.
 
 ```bash
-# 1. instalar as dependências
 npm install
-
-# 2. criar o arquivo de configuração (no Windows: copy .env.example .env)
-cp .env.example .env
-# edite o .env com a senha do seu MySQL e os dados da conta inicial
-
-# 3. criar o banco, as tabelas e a conta da administradora
-npm run db:init
-
-# 4. iniciar o servidor
-npm run dev
+cp .env.example .env     # no Windows: copy .env.example .env  (edite com sua senha do MySQL)
+npm run db:init          # cria o banco, as tabelas e a conta inicial
+npm run dev              # http://localhost:3000
 ```
 
-Abra **http://localhost:3000** e entre com o e-mail e a senha definidos no `.env`.
-
-### Configuração (`.env`)
-
-| Variável | Para que serve |
+| Variável do `.env` | Para que serve |
 |---|---|
-| `PORT` | Porta do servidor (padrão `3000`) |
-| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Acesso ao MySQL (o banco padrão é `ritmalya_gestao`) |
-| `JWT_SECRET` | Frase longa e secreta usada para assinar o login. **Troque por uma só sua** |
-| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Conta criada pelo `npm run db:init` |
+| `PORT` | Porta (padrão `3000`) |
+| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Acesso ao MySQL (banco padrão `ritmalya_gestao`) |
+| `JWT_SECRET` | Frase longa e secreta. **Troque por uma só sua** |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Conta criada pelo `npm run db:init`. O nome aparece no menu |
 
-O `.env` não vai para o GitHub (já está no `.gitignore`). Nunca publique senhas.
+O `.env` não vai para o GitHub (está no `.gitignore`).
 
-### Scripts
+## Atualizando de uma versão antiga
 
-| Comando | O que faz |
-|---|---|
-| `npm run dev` | Inicia o servidor e reinicia sozinho ao salvar arquivos |
-| `npm start` | Inicia o servidor |
-| `npm run db:init` | Cria o banco, as tabelas e a conta inicial. É seguro rodar de novo: não apaga dados e só cria o que falta |
+1. Pare o servidor e extraia os arquivos novos por cima (guarde o seu `.env`).
+2. Rode `npm run db:init` (opcional) e `npm run dev`.
 
-### Atualizando uma versão antiga
+O banco é **migrado sozinho** na inicialização do servidor, sem apagar nada. Da versão 1.x para a 2.0:
 
-1. Substitua os arquivos pelos novos (guarde o seu `.env`).
-2. Rode `npm run db:init` uma vez. Ele cria tabelas novas, se houver, e também limpa itens escondidos de versões antigas (libera os nomes e apaga os que já não têm histórico). Não apaga dados em uso.
-3. Reinicie o servidor.
+- o custo que cada sabonete tinha pela receita vira o custo digitado;
+- as compras ganham a unidade do item;
+- vendas, compras e estoque de sabonetes são preservados;
+- as tabelas antigas de receitas e produções ficam no banco, mas não são mais usadas pelas telas.
+
+Vendas antigas com **vários itens** continuam na lista, mas só podem ser excluídas (para corrigir, exclua e registre de novo).
 
 ## Usando pelo celular
 
-O servidor roda no computador, e o celular acessa pela rede local:
-
-1. Celular e computador no **mesmo Wi-Fi**.
-2. Descubra o IP do computador (Windows: `ipconfig`, campo "Endereço IPv4").
-3. No celular, abra `http://IP-DO-COMPUTADOR:3000`, por exemplo `http://192.168.0.15:3000`.
-4. Se o Windows perguntar, permita o Node.js na rede.
-
-O computador precisa estar ligado, com o servidor rodando. Fora de casa o sistema não abre, porque não é hospedado.
-
-## Como o sistema calcula
-
-- **Custo médio de um insumo:** a cada compra, `(valor em estoque + valor da compra) ÷ novo estoque`.
-- **Custo de um sabonete:** soma de `quantidade na receita × custo médio` de cada insumo.
-- **Produção:** gasta `quantidade da receita × unidades produzidas` de cada insumo e soma as unidades nos produtos prontos.
-- **Venda:** baixa o estoque do produto e grava o custo unitário do dia no item.
-- **Resumo do mês:**
-  - *Total investido* = compras de matéria-prima + lançamentos do tipo investimento.
-  - *Lucro* = receita − custo dos produtos vendidos − despesas do mês.
-
-Se uma produção ou compra for editada ou excluída, os insumos e os sabonetes voltam ao estoque. O sistema não deixa isso acontecer se algo já foi vendido ou usado. Nesse caso, apague ou ajuste primeiro as vendas.
+Celular e computador no mesmo Wi-Fi; no celular abra `http://IP-DO-COMPUTADOR:3000` (Windows: `ipconfig`, campo "Endereço IPv4"). Permita o Node.js no firewall, se perguntar. O computador precisa estar ligado com o servidor rodando.
 
 ## Banco de dados
 
 | Tabela | Conteúdo |
 |---|---|
 | `users` | Contas de acesso |
-| `raw_materials` | Matérias-primas: unidade, estoque, mínimo e custo médio |
-| `purchases`, `purchase_items` | Compras de matérias-primas |
-| `products` | Produtos: preço de venda e estoque |
-| `product_recipes` | Receita (insumos e quantidades por unidade) |
-| `productions`, `production_items` | Fornadas e o que foi gasto em cada uma |
-| `sales`, `sale_items` | Vendas, itens, preço e custo gravados no dia |
-| `suppliers` | Fornecedores (tabela pronta, sem tela ainda) |
-| `expenses` | Investimentos e despesas (tabela pronta, sem tela ainda) |
+| `products` | Sabonetes prontos: preço, **custo** e estoque |
+| `raw_materials`, `purchases`, `purchase_items` | Matérias-primas: nomes e compras (data, quantidade, unidade, valor pago) |
+| `packaging`, `sale_packaging` | Embalagens e quais foram usadas em cada venda |
+| `sales`, `sale_items` | Vendas, com preço e custo gravados no dia |
+| `expenses` | Despesas (as compras de embalagem entram aqui) |
+| `product_recipes`, `productions`, `production_items`, `suppliers` | Da versão 1.x; mantidas, sem tela |
 
-As tabelas são relacionadas por chaves estrangeiras. Por isso, um item com histórico (uma matéria-prima já comprada, um produto já vendido) **não pode ser apagado de verdade**, senão as compras, produções e vendas antigas ficariam sem referência. Nesse caso o sistema:
-
-1. **esconde** o item da lista (`active = 0`) e muda o nome dele para algo como `Base (excluído #3)`, o que **libera o nome** para ser cadastrado de novo;
-2. mantém o histórico intacto, mostrando o nome marcado;
-3. **apaga de verdade** o item escondido quando o último registro do histórico dele é excluído.
-
-Itens sem nenhum histórico são apagados direto.
+Itens com histórico (um sabonete já vendido, uma embalagem já usada) não podem ser apagados de verdade. Ao excluir, o sistema **esconde** o item e muda o nome dele para algo como `Lavanda (excluído #3)`, liberando o nome para novo cadastro. Quando o último registro do histórico some, o item escondido é apagado de verdade.
 
 ## API
 
-Todas as rotas, exceto o login, exigem o cabeçalho `Authorization: Bearer <token>`.
+Tudo exige `Authorization: Bearer <token>`, exceto `POST /api/auth/login` e `GET /api/version`.
 
 | Rota | Métodos |
 |---|---|
-| `/api/auth/login`, `/api/auth/me` | `POST`, `GET` |
 | `/api/dashboard` | `GET` |
-| `/api/materials` | `GET`, `POST`, `PUT /:id`, `DELETE /:id` |
-| `/api/purchases` | `GET`, `POST`, `PUT /:id`, `DELETE /:id` |
 | `/api/products` | `GET`, `POST`, `PUT /:id`, `DELETE /:id` |
-| `/api/productions` | `GET`, `POST`, `PUT /:id`, `DELETE /:id` |
+| `/api/purchases` | `GET`, `POST`, `PUT /:id`, `DELETE /:id` |
+| `/api/packaging` | `GET`, `POST` (compra), `PUT /:id`, `DELETE /:id` |
+| `/api/expenses` | `GET`, `PUT /:id`, `DELETE /:id` |
 | `/api/sales` | `GET`, `POST`, `PUT /:id`, `DELETE /:id` |
+| `/api/materials` | `GET` (nomes e unidades já usados) |
 
 ## Segurança
 
-- Troque o `JWT_SECRET` e a senha da conta inicial antes de usar de verdade.
-- O servidor aceita conexões da rede local. Quem estiver no mesmo Wi-Fi consegue abrir a tela de login, e os dados ficam protegidos pelo login.
-- Faça cópias de segurança do banco com frequência (por exemplo, com `mysqldump`).
+Troque o `JWT_SECRET` e a senha da conta inicial. O servidor aceita conexões da rede local, protegidas pelo login. Faça cópias de segurança do banco (por exemplo, com `mysqldump`).
 
 ## Problemas comuns
 
-A tela confere sozinha se o servidor está na mesma versão (mostrada no rodapé do menu, ex.: `versão 1.5.0`). Se estiverem diferentes, aparece um aviso vermelho no topo. Ao mudar de versão, atualize a `version` do `package.json` e a constante `FRONT_VERSION` em `public/js/app.js` para o mesmo número.
+A tela confere sozinha se o servidor está na mesma versão (mostrada no rodapé do menu, ex.: `versão 2.0.0`). Se forem diferentes, aparece um aviso vermelho no topo. Ao publicar mudanças, mantenha iguais a `version` do `package.json` e a constante `FRONT_VERSION` em `public/js/app.js`.
 
 | Sintoma | Causa provável |
 |---|---|
-| `404 Not Found` em `/api/products`, `/api/productions` ou `/api/sales` | Arquivos desatualizados (`server.js` ou `routes/`) ou servidor não reiniciado |
-| Telas de Produtos, Produção ou Vendas vazias e `NaN` no Resumo | O mesmo: o front-end é novo, mas o servidor é antigo |
-| `EADDRINUSE` ou o site mostra outra coisa | Outro processo já está usando a porta 3000. Feche os outros terminais com Node |
+| Aviso vermelho de versão, `404` em `/api/...` ou telas vazias | Arquivos desatualizados (principalmente `server.js` e `routes/`) ou servidor não reiniciado |
+| `EADDRINUSE` | Outro Node já usa a porta 3000. Feche os outros terminais |
 | `Access denied for user` | Usuário ou senha do MySQL errados no `.env` |
-| `Cannot find module` | Falta rodar `npm install` |
+| `Cannot find module` | Falta `npm install` |
 
 ## Próximos passos
 
-- [ ] Tela de despesas e investimentos (moldes, embalagem, taxas)
-- [ ] Gráfico de lucro por mês e lucro por produto
+- [ ] Lançar uma despesa avulsa (impressão, taxas) direto pela tela
+- [ ] Meta de vendas do mês no Início
+- [ ] Lucro por sabonete e despesas por categoria
 - [ ] Alterar senha e criar outros usuários pela tela
-- [ ] Tela de fornecedores
 - [ ] Instalar como aplicativo no celular (PWA)
-
-## Autoria
-
-Projeto desenvolvido por Vinicius para a saboaria Ritmálya Aromas.
