@@ -1,283 +1,211 @@
-// Matérias-primas, compras, produtos, produção e vendas — cada tabela com Editar e Excluir.
-// Usa say/guard/num/fmtDate/today/loadSummary de app.js
-let materials = [], products = [];
-
-const actions = id => `<td class="actions"><div class="act"><button class="mini" data-act="edit" data-id="${id}">Editar</button><button class="mini danger" data-act="del" data-id="${id}">Excluir</button></div></td>`;
+// Estoque (sabonetes, matérias-primas, embalagens) e Vendas. Usa say/guard/num/parse/fmtDate/today/kpi/loaders/showPanel de app.js
+const actions = (id, canEdit = true) => `<td class="actions"><div class="act">${canEdit ? `<button class="mini" data-act="edit" data-id="${id}">Editar</button>` : '<span class="muted-sm" title="Venda com vários itens: exclua e registre de novo">vários itens</span>'}<button class="mini danger" data-act="del" data-id="${id}">Excluir</button></div></td>`;
+const dateH = d => { const t = fmtDate(d); return { t, h: `${t.slice(0, 5)}<span class="yr">${t.slice(5)}</span>`, nw: 1 }; };
+const cell = c => `<td${c.hs ? ' class="hide-sm"' : ''}${c.fw || c.nw ? ` style="${c.fw ? `font-weight:${c.fw};` : ''}${c.nw ? 'white-space:nowrap' : ''}"` : ''}>${c.h !== undefined ? c.h : esc(c.t)}${c.low ? '<span class="chip">Baixo</span>' : ''}</td>`;
+const head = list => `<tr>${list.map(h => `<th${h.hs ? ' class="hide-sm"' : ''}>${h.t}</th>`).join('')}</tr>`;
 // um único "ouvinte" por tabela: lê data-act (edit/del) e data-id do botão clicado
 const onTable = (sel, handlers) => { $(sel).onclick = guard(async e => {
   const b = e.target.closest('button[data-act]'); if (!b) return; await handlers[b.dataset.act](+b.dataset.id);
 }); };
 const askDelete = what => confirm(`Excluir ${what}? Essa ação não pode ser desfeita.`);
-const focusForm = f => f.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-async function refreshData() { [materials, products] = await Promise.all([api('/materials'), api('/products')]); }
+let products = [], packs = [], purchases = [], dash = null;
 
-/* ================= matérias-primas ================= */
-const mf = $('#materialForm');
-let editingMaterial = null, materialStockAtOpen = null; // estoque como estava ao abrir a edição
-function resetMaterial() {
-  editingMaterial = null; materialStockAtOpen = null; mf.reset(); $('#stockField').hidden = true;
-  $('#materialSave').textContent = 'Cadastrar'; $('#materialCancel').hidden = true;
+/* ======================== ESTOQUE ======================== */
+const TAB = {
+  sab: { title: 'Cadastro rápido', hint: 'Só quatro campos. O custo você informa direto, sem receita.', nameLabel: 'Nome', ph: 'Ex.: Sabonete de lavanda',
+         aLabel: 'Custo (R$)', bLabel: 'Preço de venda (R$)', showB: true, showWhen: false, add: 'Adicionar' },
+  mat: { title: 'Registrar compra', hint: 'Cada linha é uma compra: data, item, quantidade e valor pago.', nameLabel: 'Item', ph: 'Ex.: Base glicerinada',
+         aLabel: 'Unidade (g, ml, kg)', bLabel: 'Valor pago (R$)', showB: true, showWhen: true, add: 'Registrar compra' },
+  emb: { title: 'Cadastro rápido', hint: 'Cada compra de embalagem ou adesivo entra como despesa do mês, e o estoque baixa quando ela escolhe a embalagem numa venda. Se o nome já existir, a compra é somada ao estoque.',
+         nameLabel: 'Nome', ph: 'Ex.: Sacolinha kraft G', aLabel: 'Custo por unidade (R$)', bLabel: '', showB: false, showWhen: false, add: 'Adicionar' }
+};
+const sf = $('#stockForm'), E = n => sf.elements[n];
+let stockTab = 'sab', editing = null, qtyAtOpen = null; // qtyAtOpen: quantidade como estava ao abrir a edição
+
+function resetStockForm() {
+  editing = null; qtyAtOpen = null; sf.reset();
+  if (stockTab === 'mat') E('when').value = today();
+  paintStockForm();
 }
-$('#materialCancel').onclick = resetMaterial;
-
-mf.onsubmit = guard(async e => {
-  e.preventDefault();
-  // só envia o estoque se ela mudou o número; senão um formulário aberto há tempo desfaria vendas/produções feitas nesse meio tempo
-  const stockChanged = !editingMaterial || mf.elements.stock.value !== materialStockAtOpen;
-  const body = { name: mf.elements.name.value, unit: mf.elements.unit.value, min_stock: mf.elements.min_stock.value, stock: stockChanged ? mf.elements.stock.value : '' };
-  await api('/materials' + (editingMaterial ? '/' + editingMaterial : ''), { method: editingMaterial ? 'PUT' : 'POST', body });
-  say(editingMaterial ? 'Matéria-prima atualizada.' : 'Matéria-prima cadastrada.');
-  resetMaterial(); loadMaterials(); loadSummary();
+function paintStockForm() {
+  const t = TAB[stockTab];
+  sf.dataset.tab = stockTab;
+  $('#formTitle').textContent = editing ? 'Editar item' : t.title;
+  $('#formHint').textContent = t.hint;
+  $('#lName').textContent = t.nameLabel; E('name').placeholder = t.ph;
+  $('#lA').textContent = t.aLabel; E('a').placeholder = stockTab === 'mat' ? 'kg' : '0,00';
+  E('a').setAttribute('list', stockTab === 'mat' ? 'units' : ''); E('name').setAttribute('list', stockTab === 'mat' ? 'itemNames' : '');
+  $('#lB').textContent = t.bLabel; $('#fB').hidden = !t.showB; $('#fWhen').hidden = !t.showWhen;
+  $('#stockSave').textContent = editing ? 'Salvar alterações' : t.add; $('#stockCancel').hidden = !editing;
+}
+function setTab(tab) {
+  stockTab = tab;
+  document.querySelectorAll('.stab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  resetStockForm();
+}
+document.querySelectorAll('.stab').forEach(b => b.onclick = () => { setTab(b.dataset.tab); loadStock(); });
+$('#stockCancel').onclick = resetStockForm;
+// ao escolher um item já comprado, sugere a unidade que ele usa
+E('name').addEventListener('input', () => {
+  if (stockTab !== 'mat' || editing || E('a').value.trim()) return;
+  const m = (window.__mats || []).find(x => x.name.toLowerCase() === E('name').value.trim().toLowerCase());
+  if (m) E('a').value = m.unit;
 });
 
-onTable('#materialRows', {
+const loadStock = guard(async () => {
+  [products, packs, purchases, dash] = await Promise.all([api('/products'), api('/packaging'), api('/purchases'), api('/dashboard')]);
+  window.__mats = await api('/materials');
+  $('#itemNames').innerHTML = window.__mats.map(m => `<option value="${esc(m.name)}">`).join('');
+  const low = dash.alertas.length;
+  $('#stockKpis').innerHTML =
+    kpi('Sabonetes prontos (a custo)', brl(dash.valor_sabonetes)) +
+    kpi('Matérias-primas compradas no mês', brl(dash.compras_mes)) +
+    kpi('Com estoque baixo', String(low), low > 0);
+  let heads, rows;
+  if (stockTab === 'sab') {
+    heads = [{ t: 'Item' }, { t: 'Em estoque' }, { t: 'Custo', hs: 1 }, { t: 'Preço' }, { t: 'Margem', hs: 1 }, { t: 'Ações' }];
+    rows = products.map(x => ({ id: x.id, cells: [{ t: x.name, fw: 700 }, { t: num(x.stock), low: x.stock <= dash.limites.sab }, { t: brl(x.cost), hs: 1 }, { t: brl(x.sale_price) },
+      { t: x.sale_price > 0 ? num((x.sale_price - x.cost) / x.sale_price * 100, 0) + '%' : '—', hs: 1 }] }));
+  } else if (stockTab === 'mat') {
+    heads = [{ t: 'Data' }, { t: 'Item' }, { t: 'Quantidade' }, { t: 'Valor pago' }, { t: 'Ações' }];
+    rows = purchases.map(x => ({ id: x.id, cells: [dateH(x.purchased_at), { t: x.name, fw: 700 }, { t: num(x.quantity) + ' ' + x.unit }, { t: brl(x.total_price) }] }));
+  } else {
+    heads = [{ t: 'Item' }, { t: 'Em estoque' }, { t: 'Custo por unidade', hs: 1 }, { t: 'Valor em estoque', hs: 1 }, { t: 'Ações' }];
+    rows = packs.map(x => ({ id: x.id, cells: [{ t: x.name, fw: 700 }, { t: num(x.stock) + ' un', low: x.stock <= dash.limites.emb }, { t: brl(x.cost) + '/un', hs: 1 }, { t: brl(x.stock * x.cost), hs: 1 }] }));
+  }
+  $('#stockHead').innerHTML = head(heads);
+  $('#stockRows').innerHTML = rows.length
+    ? rows.map(r => `<tr>${r.cells.map(cell).join('')}${actions(r.id)}</tr>`).join('')
+    : `<tr><td colspan="${heads.length}">Nada cadastrado nesta aba ainda. Use o formulário acima.</td></tr>`;
+});
+
+onTable('#stockRows', {
   edit: id => {
-    const m = materials.find(x => x.id === id); resetMaterial(); editingMaterial = id;
-    mf.elements.name.value = m.name; mf.elements.unit.value = m.unit; mf.elements.min_stock.value = m.min_stock; mf.elements.stock.value = m.stock; materialStockAtOpen = mf.elements.stock.value;
-    $('#stockField').hidden = false; $('#materialSave').textContent = 'Salvar alterações'; $('#materialCancel').hidden = false; focusForm(mf);
+    resetStockForm(); editing = id;
+    if (stockTab === 'sab') { const x = products.find(p => p.id === id); E('name').value = x.name; E('qty').value = x.stock; E('a').value = x.cost; E('b').value = x.sale_price; }
+    else if (stockTab === 'mat') { const x = purchases.find(p => p.id === id); E('when').value = x.purchased_at.slice(0, 10); E('name').value = x.name; E('qty').value = x.quantity; E('a').value = x.unit; E('b').value = x.total_price; }
+    else { const x = packs.find(p => p.id === id); E('name').value = x.name; E('qty').value = x.stock; E('a').value = x.cost; }
+    qtyAtOpen = E('qty').value; paintStockForm(); sf.scrollIntoView({ behavior: 'smooth', block: 'center' });
   },
   del: async id => {
-    const m = materials.find(x => x.id === id);
-    if (!askDelete(`"${m.name}"`)) return;
-    const r = await api('/materials/' + id, { method: 'DELETE' });
-    say(r.deactivated ? 'Matéria-prima removida da lista. Como já tem compras ou produção, o histórico foi mantido. Você pode cadastrar o mesmo nome de novo.' : 'Matéria-prima excluída.');
-    loadMaterials(); loadSummary();
+    const path = { sab: '/products/', mat: '/purchases/', emb: '/packaging/' }[stockTab];
+    const label = stockTab === 'mat' ? 'esta compra' : `"${(stockTab === 'sab' ? products : packs).find(p => p.id === id).name}"`;
+    if (!askDelete(label)) return;
+    const r = await api(path + id, { method: 'DELETE' });
+    say(r.deactivated ? 'Removido da lista. Como já foi usado em vendas, o histórico foi mantido. Você pode cadastrar o mesmo nome de novo.' : 'Excluído.');
+    if (editing === id) resetStockForm();
+    loadStock();
   }
 });
 
-/* ================= compras ================= */
-const pf = $('#purchaseForm');
-let editingPurchase = null, purchases = [];
-function resetPurchase() {
-  editingPurchase = null; pf.reset(); pf.elements.material_id.disabled = false;
-  $('#purchaseSave').textContent = 'Registrar compra'; $('#purchaseCancel').hidden = true;
-}
-$('#purchaseCancel').onclick = resetPurchase;
-
-pf.onsubmit = guard(async e => {
+sf.onsubmit = guard(async e => {
   e.preventDefault();
-  const body = { material_id: pf.elements.material_id.value, quantity: pf.elements.quantity.value,
-    total_price: pf.elements.total_price.value, purchased_at: pf.elements.purchased_at.value || today() };
-  await api('/purchases' + (editingPurchase ? '/' + editingPurchase : ''), { method: editingPurchase ? 'PUT' : 'POST', body });
-  say(editingPurchase ? 'Compra atualizada e estoque refeito.' : 'Compra registrada e estoque atualizado.');
-  resetPurchase(); loadMaterials(); loadSummary();
+  const name = E('name').value.trim(), qtyChanged = !editing || E('qty').value !== qtyAtOpen; // só envia a quantidade se ela mudou
+  const q = E('qty').value.trim() === '' ? (editing ? '' : 0) : parse(E('qty').value), qSend = qtyChanged ? q : '';
+  const url = { sab: '/products', mat: '/purchases', emb: '/packaging' }[stockTab] + (editing ? '/' + editing : ''), method = editing ? 'PUT' : 'POST';
+  let body, text;
+  if (stockTab === 'sab') { body = { name, sale_price: parse(E('b').value), cost: parse(E('a').value), stock: qSend }; text = `"${name}" ${editing ? 'atualizado' : 'adicionado'}.`; }
+  else if (stockTab === 'mat') { body = { name, unit: E('a').value.trim() || 'un', quantity: parse(E('qty').value), total_price: parse(E('b').value), purchased_at: E('when').value || today() }; text = editing ? 'Compra atualizada.' : 'Compra registrada.'; }
+  else { body = editing ? { name, cost: parse(E('a').value), quantity: qSend } : { name, quantity: parse(E('qty').value), cost: parse(E('a').value) }; }
+  const r = await api(url, { method, body });
+  if (stockTab === 'emb') text = editing ? `"${name}" atualizada.` : r.merged ? `Compra somada ao estoque de "${name}". Despesa de ${brl(r.expense)} registrada.` : `"${name}" adicionada. Despesa de ${brl(r.expense)} registrada.`;
+  say(text); resetStockForm(); loadStock();
 });
 
-onTable('#purchaseRows', {
-  edit: id => {
-    const p = purchases.find(x => x.id === id); resetPurchase(); editingPurchase = id;
-    pf.elements.material_id.value = p.material_id; pf.elements.material_id.disabled = true; // para trocar o insumo: exclua e registre de novo
-    pf.elements.quantity.value = p.quantity; pf.elements.total_price.value = p.total_price; pf.elements.purchased_at.value = p.purchased_at.slice(0, 10);
-    $('#purchaseSave').textContent = 'Salvar compra'; $('#purchaseCancel').hidden = false; focusForm(pf);
-  },
-  del: async id => {
-    const p = purchases.find(x => x.id === id);
-    if (!askDelete(`a compra de ${num(p.quantity)} ${p.unit} de "${p.material}"`)) return;
-    await api('/purchases/' + id, { method: 'DELETE' });
-    say('Compra excluída e estoque refeito.'); loadMaterials(); loadSummary();
-  }
-});
+loaders.stock = async (o = {}) => { if (o.tab) setTab(o.tab); else resetStockForm(); await loadStock(); };
 
-const loadMaterials = guard(async () => {
-  [materials, purchases] = await Promise.all([api('/materials'), api('/purchases')]);
-  const keep = pf.elements.material_id.value;
-  pf.elements.material_id.innerHTML = materials.map(m => `<option value="${m.id}">${esc(m.name)} (${m.unit})</option>`).join('');
-  if (keep) pf.elements.material_id.value = keep;
-  $('#materialRows').innerHTML = materials.length ? materials.map(m => `
-    <tr><td><strong>${esc(m.name)}</strong></td><td>${num(m.stock)} ${m.unit}</td><td class="hide-sm">${num(m.min_stock)} ${m.unit}</td>
-    <td>${brl(m.avg_cost)} / ${m.unit}</td><td class="hide-sm">${brl(m.stock * m.avg_cost)}</td>${actions(m.id)}</tr>`).join('')
-    : '<tr><td colspan="6">Nenhuma matéria-prima ainda. Cadastre a primeira acima.</td></tr>';
-  $('#purchaseRows').innerHTML = purchases.length ? purchases.map(p => `
-    <tr><td>${fmtDate(p.purchased_at)}</td><td>${esc(p.material)}</td><td>${num(p.quantity)} ${p.unit}</td><td>${brl(p.total_price)}</td>${actions(p.id)}</tr>`).join('')
-    : '<tr><td colspan="5">Nenhuma compra registrada ainda.</td></tr>';
-});
+/* ======================== VENDAS ======================== */
+let sel = null, qty = 1, packSel = new Set(), editingSale = null, editOrig = null, sales = [], expenses = [], editingExp = null;
+const priceEl = $('#unitPrice'), dateEl = $('#saleDate');
 
-/* ================= produtos e receita ================= */
-const recipeBox = $('#recipeRows');
-let editingProduct = null, productStockAtOpen = null; // estoque como estava ao abrir a edição
-
-function readRecipe() { return [...recipeBox.children].map(r => ({ material_id: r.querySelector('select').value, quantity: r.querySelector('input').value })); }
-function costPreview() {
-  const c = readRecipe().reduce((s, r) => { const m = materials.find(x => x.id == r.material_id); return s + (m ? m.avg_cost * (+r.quantity || 0) : 0); }, 0);
-  $('#costPreview').textContent = brl(c);
+const maxQty = () => { const p = products.find(x => x.id === sel); return !p ? 99 : Math.max(1, p.stock + (editOrig && editOrig.product_id === p.id ? editOrig.quantity : 0)); };
+function paintSale() {
+  const p = products.find(x => x.id === sel);
+  $('#picks').innerHTML = products.map(x => `<button class="pick${x.id === sel ? ' on' : ''}${x.stock ? '' : ' out'}" data-id="${x.id}"><strong>${esc(x.name)}</strong><br><span class="muted-sm">${brl(x.sale_price)} · ${x.stock ? num(x.stock) + ' em estoque' : 'sem estoque'}</span></button>`).join('')
+    || '<p class="hint">Cadastre os sabonetes na aba Estoque para vender.</p>';
+  $('#packPicks').innerHTML = packs.map(x => `<button class="pick sm${packSel.has(x.id) ? ' on' : ''}" data-id="${x.id}">${esc(x.name)}<br><span class="muted-sm">${num(x.stock)} em estoque</span></button>`).join('')
+    || '<p class="hint">Nenhuma embalagem cadastrada.</p>';
+  $('#qVal').textContent = qty;
+  $('#saleTotal').textContent = brl(qty * (parse(priceEl.value) || 0));
+  $('#saleTitle').textContent = editingSale ? 'Editar venda' : 'Nova venda';
+  $('#saleSave').textContent = editingSale ? 'Salvar venda' : 'Registrar venda'; $('#saleCancel').hidden = !editingSale;
+  const hint = $('#saleHint');
+  hint.textContent = !products.length ? 'Você ainda não cadastrou nenhum sabonete. Cadastre na aba Estoque antes de vender.'
+    : !products.some(x => x.stock > 0) && !editingSale ? 'Nenhum sabonete com estoque. Atualize o estoque na aba Estoque.' : '';
 }
-function addRecipeRow(materialId = '', qty = '') {
-  if (!materials.length) { say('Cadastre as matérias-primas antes de montar uma receita.', false); return; }
-  const d = document.createElement('div');
-  d.className = 'recipe-row';
-  d.innerHTML = `<select>${materials.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select>
-    <input type="number" step="0.001" min="0.001" required placeholder="Quantidade"><span class="unit"></span>
-    <button type="button" class="mini danger" aria-label="Remover insumo">×</button>`;
-  const sel = d.querySelector('select'), inp = d.querySelector('input');
-  if (materialId) sel.value = materialId;
-  inp.value = qty;
-  const sync = () => { d.querySelector('.unit').textContent = materials.find(m => m.id == sel.value)?.unit || ''; costPreview(); };
-  sel.onchange = sync; inp.oninput = costPreview;
-  d.querySelector('button').onclick = () => { d.remove(); costPreview(); };
-  recipeBox.append(d); sync();
-}
-$('#addRecipeRow').onclick = () => addRecipeRow();
-
-const prf = $('#productForm');
-function resetProduct() {
-  editingProduct = null; productStockAtOpen = null; prf.reset(); recipeBox.innerHTML = ''; costPreview();
-  $('#saveProduct').textContent = 'Salvar produto'; $('#cancelProduct').hidden = true;
-}
-$('#cancelProduct').onclick = resetProduct;
-
-onTable('#productRows', {
-  edit: id => {
-    const p = products.find(x => x.id === id); resetProduct(); editingProduct = id;
-    prf.elements.name.value = p.name; prf.elements.sale_price.value = p.sale_price; prf.elements.stock.value = p.stock; productStockAtOpen = prf.elements.stock.value;
-    p.recipe.forEach(r => addRecipeRow(r.material_id, r.quantity));
-    $('#saveProduct').textContent = 'Salvar alterações'; $('#cancelProduct').hidden = false; focusForm(prf);
-  },
-  del: async id => {
-    const p = products.find(x => x.id === id);
-    if (!askDelete(`o produto "${p.name}"`)) return;
-    const r = await api('/products/' + id, { method: 'DELETE' });
-    say(r.deactivated ? 'Produto removido da lista. Como já tem produção ou vendas, o histórico foi mantido. Você pode cadastrar o mesmo nome de novo.' : 'Produto excluído.');
-    loadProducts(); loadSummary();
-  }
-});
-
-const loadProducts = guard(async () => {
-  await refreshData();
-  $('#productRows').innerHTML = products.length ? products.map(p => {
-    const margem = p.sale_price > 0 ? ((p.sale_price - p.cost) / p.sale_price * 100) : 0;
-    return `<tr><td><strong>${esc(p.name)}</strong></td><td class="hide-sm">${brl(p.cost)}</td><td>${brl(p.sale_price)}</td>
-      <td class="hide-sm" style="color:${margem < 0 ? 'var(--hibiscus-deep)' : 'inherit'}">${num(margem, 0)}%</td><td>${p.stock}</td>${actions(p.id)}</tr>`;
-  }).join('') : '<tr><td colspan="6">Nenhum produto ainda. Cadastre o primeiro acima, com a receita.</td></tr>';
-});
-
-prf.onsubmit = guard(async e => {
-  e.preventDefault();
-  await api('/products' + (editingProduct ? '/' + editingProduct : ''), { method: editingProduct ? 'PUT' : 'POST',
-    body: { name: prf.elements.name.value, sale_price: prf.elements.sale_price.value,
-      stock: editingProduct && prf.elements.stock.value === productStockAtOpen ? '' : prf.elements.stock.value, // sem mudança = não mexe no estoque
-      recipe: readRecipe() } });
-  say(editingProduct ? 'Produto atualizado.' : 'Produto cadastrado.');
-  resetProduct(); loadProducts();
-});
-
-/* ================= produção ================= */
-const prodf = $('#productionForm');
-let editingProduction = null, productions = [];
-function resetProduction() {
-  editingProduction = null; prodf.reset(); prodf.elements.product_id.disabled = false;
-  $('#productionSave').textContent = 'Registrar produção'; $('#productionCancel').hidden = true;
-}
-$('#productionCancel').onclick = resetProduction;
-
-onTable('#productionRows', {
-  edit: id => {
-    const r = productions.find(x => x.id === id); resetProduction(); editingProduction = id;
-    prodf.elements.product_id.value = r.product_id; prodf.elements.product_id.disabled = true; // para trocar o produto: exclua e registre de novo
-    prodf.elements.quantity.value = r.quantity; prodf.elements.produced_at.value = r.produced_at.slice(0, 10);
-    $('#productionSave').textContent = 'Salvar produção'; $('#productionCancel').hidden = false; focusForm(prodf);
-  },
-  del: async id => {
-    const r = productions.find(x => x.id === id);
-    if (!askDelete(`a produção de ${r.quantity}× "${r.product}"`)) return;
-    await api('/productions/' + id, { method: 'DELETE' });
-    say('Produção excluída: insumos devolvidos ao estoque.'); loadProduction(); loadSummary();
-  }
-});
-
-const loadProduction = guard(async () => {
-  await refreshData();
-  const keep = prodf.elements.product_id.value;
-  prodf.elements.product_id.innerHTML = products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
-  if (keep) prodf.elements.product_id.value = keep;
-  productions = await api('/productions');
-  $('#productionRows').innerHTML = productions.length ? productions.map(r =>
-    `<tr><td>${fmtDate(r.produced_at)}</td><td>${esc(r.product)}</td><td>${r.quantity}</td><td class="hide-sm">${brl(r.total_cost)}</td>${actions(r.id)}</tr>`).join('')
-    : '<tr><td colspan="5">Nenhuma produção registrada ainda.</td></tr>';
-});
-
-prodf.onsubmit = guard(async e => {
-  e.preventDefault();
-  const body = { product_id: prodf.elements.product_id.value, quantity: prodf.elements.quantity.value, produced_at: prodf.elements.produced_at.value || today() };
-  const r = await api('/productions' + (editingProduction ? '/' + editingProduction : ''), { method: editingProduction ? 'PUT' : 'POST', body });
-  say(`${editingProduction ? 'Produção atualizada' : 'Produção registrada'}. Custo total: ${brl(r.total_cost)}.`);
-  resetProduction(); loadProduction(); loadSummary();
-});
-
-/* ================= vendas ================= */
-const sf = $('#saleForm'), saleBox = $('#saleRows');
-let editingSale = null, sales = [];
-
-function saleTotal() {
-  const t = [...saleBox.children].reduce((s, r) => s + (+r.querySelector('.q').value || 0) * (+r.querySelector('.p').value || 0), 0);
-  $('#saleTotal').textContent = brl(t);
-}
-function addSaleRow(productId = '', qty = 1, price = '') {
-  if (!products.length) { say('Cadastre um produto antes de registrar vendas.', false); return; }
-  const d = document.createElement('div');
-  d.className = 'sale-row';
-  d.innerHTML = `<select>${products.map(p => `<option value="${p.id}">${esc(p.name)} (${p.stock} em estoque)</option>`).join('')}</select>
-    <label class="cell"><small>Qtd.</small><input class="q" type="number" min="1" step="1" value="${qty}" aria-label="Quantidade"></label>
-    <label class="cell"><small>Valor unitário (R$)</small><input class="p" type="number" min="0" step="0.01" aria-label="Valor unitário"></label>
-    <button type="button" class="mini danger" aria-label="Remover item">×</button>`;
-  const sel = d.querySelector('select'), priceInput = d.querySelector('.p');
-  if (productId) sel.value = productId;
-  const sync = () => { priceInput.value = products.find(p => p.id == sel.value)?.sale_price ?? ''; saleTotal(); };
-  sel.onchange = sync; d.querySelector('.q').oninput = saleTotal; priceInput.oninput = saleTotal;
-  d.querySelector('button').onclick = () => { d.remove(); saleTotal(); };
-  saleBox.append(d); sync();
-  if (price !== '') { priceInput.value = price; saleTotal(); } // preço gravado na venda (ao editar)
-}
-$('#addSaleRow').onclick = () => addSaleRow();
-
 function resetSale() {
-  editingSale = null; sf.reset(); saleBox.innerHTML = ''; saleTotal();
-  $('#saleSave').textContent = 'Registrar venda'; $('#saleCancel').hidden = true;
+  sel = null; qty = 1; packSel = new Set(); editingSale = null; editOrig = null; priceEl.value = ''; dateEl.value = today(); paintSale();
 }
-$('#saleCancel').onclick = () => { resetSale(); addSaleRow(); };
+$('#picks').onclick = e => {
+  const b = e.target.closest('.pick'); if (!b) return;
+  sel = +b.dataset.id; qty = 1; priceEl.value = products.find(x => x.id === sel).sale_price; $('#msg').textContent = ''; paintSale();
+};
+$('#packPicks').onclick = e => { const b = e.target.closest('.pick'); if (!b) return; const id = +b.dataset.id; packSel.has(id) ? packSel.delete(id) : packSel.add(id); paintSale(); };
+$('#qDec').onclick = () => { qty = Math.max(1, qty - 1); paintSale(); };
+$('#qInc').onclick = () => { qty = Math.min(maxQty(), qty + 1); paintSale(); };
+priceEl.oninput = () => { $('#saleTotal').textContent = brl(qty * (parse(priceEl.value) || 0)); };
+$('#saleCancel').onclick = resetSale;
 
-onTable('#saleList', {
+$('#saleSave').onclick = guard(async () => {
+  if (!sel) return say('Escolha o sabonete vendido.', false);
+  const body = { sold_at: dateEl.value || today(), items: [{ product_id: sel, quantity: qty, unit_price: priceEl.value.trim() === '' ? '' : parse(priceEl.value) }], packaging: [...packSel] };
+  const name = products.find(x => x.id === sel).name, wasEditing = !!editingSale;
+  await api('/sales' + (editingSale ? '/' + editingSale : ''), { method: editingSale ? 'PUT' : 'POST', body });
+  resetSale(); await loadSales();
+  const left = products.find(x => x.name === name);
+  say((wasEditing ? 'Venda atualizada.' : 'Venda registrada.') + (left ? ` Estoque de ${name}: ${num(left.stock)}.` : ''));
+});
+
+onTable('#saleRows', {
   edit: id => {
-    const s = sales.find(x => x.id === id); resetSale(); editingSale = id;
-    sf.elements.sold_at.value = s.sold_at.slice(0, 10); sf.elements.customer.value = s.customer || '';
-    if (s.payment_method) sf.elements.payment_method.value = s.payment_method;
-    s.items.forEach(i => addSaleRow(i.product_id, i.quantity, i.unit_price));
-    $('#saleSave').textContent = 'Salvar venda'; $('#saleCancel').hidden = false; focusForm(sf);
+    const s = sales.find(x => x.id === id), it = s.items[0]; resetSale();
+    editingSale = id; editOrig = { product_id: it.product_id, quantity: it.quantity };
+    sel = it.product_id; qty = it.quantity; priceEl.value = it.unit_price; dateEl.value = s.sold_at.slice(0, 10);
+    packSel = new Set(s.packaging.map(k => k.packaging_id).filter(pid => packs.some(p => p.id === pid)));
+    paintSale(); $('#sales').scrollIntoView({ behavior: 'smooth' });
   },
   del: async id => {
     const s = sales.find(x => x.id === id);
     if (!askDelete(`a venda de ${fmtDate(s.sold_at)} (${brl(s.total)})`)) return;
     await api('/sales/' + id, { method: 'DELETE' });
-    say('Venda excluída: os sabonetes voltaram ao estoque.'); loadSales(); loadSummary();
+    if (editingSale === id) resetSale();
+    say('Venda excluída: sabonetes e embalagens voltaram ao estoque.'); loadSales();
   }
 });
 
-const loadSales = guard(async () => {
-  await refreshData();
-  sales = await api('/sales');
-  $('#saleList').innerHTML = sales.length ? sales.map(s => `<tr><td>${fmtDate(s.sold_at)}</td>
-    <td>${esc(s.customer || '—')}</td><td>${s.items.map(i => `${i.quantity}× ${esc(i.name)}`).join(', ')}</td>
-    <td class="hide-sm">${esc(s.payment_method || '—')}</td><td>${brl(s.total)}</td>${actions(s.id)}</tr>`).join('')
-    : '<tr><td colspan="6">Nenhuma venda registrada ainda.</td></tr>';
-  const prontos = products.filter(p => p.stock > 0).length;
-  const hint = $('#saleHint');
-  hint.className = 'msg err';
-  hint.textContent = !products.length ? 'Você ainda não cadastrou nenhum produto. Cadastre na aba Produtos (com a receita) e registre a produção antes de vender.'
-    : !prontos ? 'Nenhum sabonete pronto em estoque. Registre a produção na aba Produção antes de vender.' : '';
-  if (!saleBox.children.length) addSaleRow();
+const ef = $('#expForm');
+onTable('#expRows', {
+  edit: id => { const x = expenses.find(e => e.id === id); editingExp = id; ef.elements.d.value = x.description; ef.elements.v.value = x.amount; ef.elements.t.value = x.spent_at.slice(0, 10); ef.hidden = false; ef.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
+  del: async id => {
+    if (!askDelete('esta despesa')) return;
+    await api('/expenses/' + id, { method: 'DELETE' }); say('Despesa excluída.'); loadSales();
+  }
 });
-
-sf.onsubmit = guard(async e => {
+$('#expCancel').onclick = () => { ef.hidden = true; editingExp = null; };
+ef.onsubmit = guard(async e => {
   e.preventDefault();
-  const body = {
-    sold_at: sf.elements.sold_at.value || today(), customer: sf.elements.customer.value, payment_method: sf.elements.payment_method.value,
-    items: [...saleBox.children].map(r => ({ product_id: r.querySelector('select').value, quantity: r.querySelector('.q').value, unit_price: r.querySelector('.p').value }))
-  };
-  await api('/sales' + (editingSale ? '/' + editingSale : ''), { method: editingSale ? 'PUT' : 'POST', body });
-  say(editingSale ? 'Venda atualizada e estoque refeito.' : 'Venda registrada e estoque atualizado.');
-  resetSale(); loadSales(); loadSummary();
+  await api('/expenses/' + editingExp, { method: 'PUT', body: { description: ef.elements.d.value, amount: parse(ef.elements.v.value), spent_at: ef.elements.t.value || null } });
+  ef.hidden = true; editingExp = null; say('Despesa atualizada.'); loadSales();
 });
 
-/* recarrega os dados ao abrir cada aba */
-const loaders = { materials: loadMaterials, products: loadProducts, production: loadProduction, sales: loadSales };
-document.querySelectorAll('.nav[data-panel]').forEach(b => b.addEventListener('click', () => loaders[b.dataset.panel]?.()));
+const loadSales = guard(async () => {
+  [products, packs, sales, expenses, dash] = await Promise.all([api('/products'), api('/packaging'), api('/sales'), api('/expenses'), api('/dashboard')]);
+  $('#salesMonth').textContent = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase());
+  const prejuizo = dash.lucro_mes < 0;
+  $('#salesKpis').innerHTML = kpi('Receita do mês', brl(dash.receita_mes)) + kpi('Custo dos produtos vendidos', brl(dash.custo_mes)) +
+    kpi('Despesas (embalagens e adesivos)', brl(dash.despesas_mes)) + kpi(prejuizo ? 'Prejuízo do mês' : 'Lucro do mês', brl(dash.lucro_mes), prejuizo);
+  $('#saleRows').innerHTML = sales.length ? sales.map(s => {
+    const n = s.items.reduce((t, i) => t + i.quantity, 0);
+    return `<tr>${[dateH(s.sold_at), { t: s.items.map(i => `${i.quantity}× ${i.name}`).join(', ') }, { t: String(n) }, { t: brl(s.total) }, { t: brl(s.profit), hs: 1 }].map(cell).join('')}${actions(s.id, s.items.length === 1)}</tr>`;
+  }).join('') : '<tr><td colspan="6">Nenhuma venda registrada ainda.</td></tr>';
+  $('#expRows').innerHTML = expenses.length ? expenses.map(x => `<tr>${[dateH(x.spent_at), { t: x.description }, { t: brl(x.amount) }].map(cell).join('')}${actions(x.id)}</tr>`).join('')
+    : '<tr><td colspan="4">Nenhuma despesa neste mês.</td></tr>';
+  if (!dateEl.value) dateEl.value = today();
+  paintSale();
+});
+loaders.sales = async () => { resetSale(); await loadSales(); };
+
+// ---- ao abrir o sistema
+resetStockForm();
+showPanel('home');
