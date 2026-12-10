@@ -32,5 +32,5 @@ const PORT = process.env.PORT || 3000;
     console.error('Não consegui preparar o banco:', e.message, '\nConfira o .env (usuário, senha e nome do banco) e rode: npm run db:init');
     process.exit(1);
   }
-  app.listen(PORT, () => console.log(`Gestão Ritmálya em http://localhost:${PORT}`));
+  app.listen(PORT, '0.0.0.0', () => console.log(`Gestão Ritmálya em http://localhost:${PORT}`));
 })();
