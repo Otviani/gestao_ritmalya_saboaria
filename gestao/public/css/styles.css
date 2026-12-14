@@ -301,7 +301,7 @@ html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; } /* clip n√
 .stab { border: 0; background: transparent; padding: 10px 16px; font-weight: 700; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -2px; cursor: pointer; }
 .stab.on { color: var(--green); border-bottom-color: var(--hibiscus); }
 .qform { display: grid; gap: 12px; align-items: end; }
-.qform[data-tab="sab"] { grid-template-columns: 2fr 1fr 1fr 1fr auto; }
+.qform[data-tab="sab"] { grid-template-columns: 2fr 1fr 1fr auto; }
 .qform[data-tab="mat"] { grid-template-columns: .9fr 2fr 1fr 1fr 1fr auto; }
 .qform[data-tab="emb"] { grid-template-columns: 2fr 1fr 1fr auto; }
 .qform .form-actions { grid-column: auto; }
@@ -340,3 +340,16 @@ html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; } /* clip n√
 .salecol th, .salecol td { padding: 10px 8px; }
 .act { gap: 4px; }
 @media (max-width: 860px) { .stab { padding: 10px 9px; font-size: .92rem; } .newsale { max-width: none; flex-basis: 100%; } }
+
+/* ---- 2.1: venda com v√°rios itens */
+.scart { display: grid; gap: 8px; }
+.scart-empty { border: 1.5px dashed var(--line); border-radius: 10px; padding: 12px; text-align: center; color: var(--muted); font-size: .92rem; }
+.scart-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.scart-row .nm { min-width: 0; overflow-wrap: anywhere; }
+.scart-row .ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.scart-row .step { width: 34px; height: 34px; font-size: 1.05rem; }
+.scart-row input { width: 86px; border: 1.5px solid var(--line); border-radius: 8px; padding: 7px 8px; background: #fff; font: inherit; min-width: 0; }
+.scart-row strong.q { min-width: 20px; text-align: center; }
+.kpi em { display: block; font-style: normal; font-size: .78rem; color: var(--muted); margin-top: 4px; font-weight: 600; }
+.show-sm { display: none; }
+@media (max-width: 860px) { .show-sm { display: block; } }

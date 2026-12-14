@@ -63,7 +63,7 @@
         <p class="sub">Tudo que ela tem guardado, em uma lista só</p>
         <div class="kpis" id="stockKpis" style="margin:22px 0"></div>
         <div class="stabs" role="tablist">
-          <button class="stab on" data-tab="sab">Sabonetes prontos</button>
+          <button class="stab on" data-tab="sab">Produtos</button>
           <button class="stab" data-tab="mat">Matérias-primas</button>
           <button class="stab" data-tab="emb">Embalagens</button>
         </div>
@@ -73,7 +73,7 @@
           <form class="qform" id="stockForm" data-tab="sab" novalidate>
             <label class="field" id="fWhen" hidden><span>Data</span><input name="when" type="date"></label>
             <label class="field"><span id="lName">Nome</span><input name="name" autocomplete="off" list="itemNames"></label>
-            <label class="field"><span>Quantidade</span><input name="qty" inputmode="decimal" placeholder="0"></label>
+            <label class="field" id="fQty"><span>Quantidade</span><input name="qty" inputmode="decimal" placeholder="0"></label>
             <label class="field"><span id="lA">Custo (R$)</span><input name="a" inputmode="decimal" autocomplete="off"></label>
             <label class="field" id="fB"><span id="lB">Preço de venda (R$)</span><input name="b" inputmode="decimal" placeholder="0,00"></label>
             <div class="form-actions"><button class="btn red" id="stockSave">Adicionar</button><button class="btn outline" type="button" id="stockCancel" hidden>Cancelar</button></div>
@@ -92,12 +92,15 @@
         <div class="sales-grid">
           <div class="card newsale">
             <h2 id="saleTitle">Nova venda</h2>
-            <p class="hint">Toque no sabonete vendido.</p>
+            <p class="hint">Toque em cada produto da compra. Pode ser mais de um.</p>
             <div class="msg err" id="saleHint" role="status"></div>
-            <div class="picks" id="picks"></div>
-            <div class="qtyrow"><span class="hint" style="margin:0">Quantidade</span><button class="step" id="qDec" aria-label="Diminuir">−</button><strong id="qVal">1</strong><button class="step" id="qInc" aria-label="Aumentar">+</button></div>
-            <div class="two">
-              <label class="field"><span>Valor unitário (R$)</span><input id="unitPrice" inputmode="decimal"></label>
+            <div class="picks two" id="picks"></div>
+            <p class="hint" style="margin-top:16px">Itens desta venda</p>
+            <div id="saleCart" class="scart"></div>
+            <label class="field" style="margin-top:16px"><span>Nome do cliente (opcional)</span><input id="saleCustomer" maxlength="120" autocomplete="off" placeholder="Ex.: Mariana"></label>
+            <p class="hint">Forma de pagamento (opcional)</p>
+            <div class="picks two" id="payPicks"></div>
+            <div class="two" style="margin-top:14px">
               <label class="field"><span>Data</span><input id="saleDate" type="date"></label>
             </div>
             <p class="hint">Embalagem usada (opcional)</p>
@@ -108,7 +111,7 @@
           <div class="salecol">
             <div class="card"><h2>Últimas vendas</h2>
               <div class="table-wrap"><table>
-                <thead><tr><th>Data</th><th>Item</th><th>Qtd.</th><th>Valor</th><th class="hide-sm">Lucro</th><th>Ações</th></tr></thead>
+                <thead><tr><th>Data</th><th class="hide-sm">Cliente</th><th>Itens</th><th class="hide-sm">Pagamento</th><th>Valor</th><th class="hide-sm">Lucro</th><th>Ações</th></tr></thead>
                 <tbody id="saleRows"></tbody></table></div></div>
             <div class="card"><h2>Despesas do mês</h2>
               <p class="hint">Entram sozinhas quando ela compra embalagens e adesivos.</p>
