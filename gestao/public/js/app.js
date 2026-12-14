@@ -1,4 +1,4 @@
-const FRONT_VERSION = '2.0.0'; // mantenha igual à versão do package.json
+const FRONT_VERSION = '2.1.0'; // mantenha igual à versão do package.json
 if (!session.token) location.href = '/login.html';
 $('#who').textContent = session.user?.name || '';
 $('#ver').textContent = 'versão ' + FRONT_VERSION;
@@ -8,7 +8,9 @@ const num = (n, d = 3) => Number(n).toLocaleString('pt-BR', { maximumFractionDig
 const parse = v => parseFloat(String(v).replace(',', '.')); // aceita vírgula
 const fmtDate = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '';
 const today = () => new Date().toLocaleDateString('en-CA'); // AAAA-MM-DD no horário local
-const kpi = (label, value, neg) => `<div class="kpi ${neg ? 'neg' : ''}"><small>${label}</small><strong>${value}</strong></div>`;
+const kpi = (label, value, neg, note) => `<div class="kpi ${neg ? 'neg' : ''}"><small>${label}</small><strong>${value}</strong>${note ? `<em>${note}</em>` : ''}</div>`;
+// aviso do lucro: produtos sem custo informado entram com custo zero, então o lucro fica maior que o real
+const semCusto = n => n > 0 ? `Inclui ${n} venda${n > 1 ? 's' : ''} sem custo informado: lucro maior que o real.` : '';
 
 function say(text, ok = true) {
   const m = $('#msg'); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text;
@@ -55,7 +57,7 @@ loaders.home = guard(async () => {
   $('#today').textContent = cap(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
   $('#homeKpis').innerHTML =
     kpi('Receita do mês', brl(d.receita_mes)) +
-    kpi(d.lucro_mes < 0 ? 'Prejuízo do mês' : 'Lucro do mês', brl(d.lucro_mes), d.lucro_mes < 0) +
+    kpi(d.lucro_mes < 0 ? 'Prejuízo do mês' : 'Lucro do mês', brl(d.lucro_mes), d.lucro_mes < 0, semCusto(d.vendas_sem_custo)) +
     kpi('Despesas (embalagens)', brl(d.despesas_mes)) +
     kpi('Matéria-prima comprada no mês', brl(d.compras_mes));
   const max = Math.max(...d.meses.map(m => m.value), 1);
@@ -65,7 +67,7 @@ loaders.home = guard(async () => {
       <span>${MESES[Number(m.ym.slice(5)) - 1]}</span></div>`).join('');
   $('#alerts').innerHTML = d.alertas.length
     ? `<div class="list-rows">${d.alertas.map(a => `<div class="row-line"><span><strong>${esc(a.name)}</strong> <span class="muted-sm">· ${a.kind}</span></span><span class="chip" style="margin:0">${num(a.qty)} un</span></div>`).join('')}</div>`
-    : '<p class="hint">Tudo em ordem: nada está acabando.</p>';
+    : '<p class="hint">Tudo em ordem: nenhuma embalagem está acabando.</p>';
   $('#top').innerHTML = d.mais_vendidos.length
     ? `<div class="list-rows">${d.mais_vendidos.map(t => `<div><div class="row-line" style="border:0;padding:0"><strong>${esc(t.name)}</strong><span class="muted-sm">${t.qty} un</span></div><div class="hbar" style="width:${Math.round(t.qty / d.mais_vendidos[0].qty * 100)}%"></div></div>`).join('')}</div>`
     : '<p class="hint">Ainda não há vendas neste mês.</p>';
