@@ -5,26 +5,27 @@ const { HIDE_PRODUCT, safePurge } = require('../middleware/cleanup');
 router.use(auth);
 
 router.get('/', async (req, res) => {
-  const [rows] = await pool.query('SELECT id, name, sale_price, cost, stock FROM products WHERE active = 1 ORDER BY name');
+  const [rows] = await pool.query('SELECT id, name, sale_price, cost FROM products WHERE active = 1 ORDER BY name');
   res.json(rows);
 });
 
 function check(b) {
-  if (!b.name?.trim()) return 'Informe o nome do sabonete.';
+  if (!b.name?.trim()) return 'Informe o nome do produto.';
   if (b.sale_price === '' || b.sale_price == null || !(Number(b.sale_price) >= 0)) return 'Informe o preço de venda.';
-  if (b.cost === '' || b.cost == null || !(Number(b.cost) >= 0)) return 'Informe o custo.';
-  if (b.stock !== undefined && b.stock !== null && b.stock !== '' && !(Number.isInteger(Number(b.stock)) && Number(b.stock) >= 0)) return 'O estoque deve ser um número inteiro, zero ou maior.';
+  if (!noCost(b) && !(Number(b.cost) >= 0)) return 'O custo deve ser um número, zero ou maior (ou deixe em branco).';
 }
-const stockOf = b => (b.stock === '' || b.stock == null ? null : Number(b.stock)); // em branco = não mexe
+// Custo é opcional: em branco = "não informado" (guardado como NULL)
+const noCost = b => b.cost === '' || b.cost == null;
+const costOf = b => (noCost(b) ? null : Number(b.cost));
 
 router.post('/', async (req, res) => {
   const err = check(req.body); if (err) return res.status(400).json({ error: err });
   try {
-    const [r] = await pool.query('INSERT INTO products (name, sale_price, cost, stock) VALUES (?, ?, ?, ?)',
-      [req.body.name.trim(), req.body.sale_price, req.body.cost, stockOf(req.body) ?? 0]);
+    const [r] = await pool.query('INSERT INTO products (name, sale_price, cost) VALUES (?, ?, ?)',
+      [req.body.name.trim(), req.body.sale_price, costOf(req.body)]);
     res.status(201).json({ id: r.insertId });
   } catch (e) {
-    if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Já existe um sabonete com esse nome. Use Editar para mudar a quantidade.' });
+    if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Já existe um produto com esse nome. Use Editar para mudar os dados dele.' });
     console.error(e); res.status(500).json({ error: 'Não foi possível salvar.' });
   }
 });
@@ -32,12 +33,12 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const err = check(req.body); if (err) return res.status(400).json({ error: err });
   try {
-    const [r] = await pool.query('UPDATE products SET name = ?, sale_price = ?, cost = ?, stock = COALESCE(?, stock) WHERE id = ? AND active = 1',
-      [req.body.name.trim(), req.body.sale_price, req.body.cost, stockOf(req.body), req.params.id]);
-    if (!r.affectedRows) return res.status(404).json({ error: 'Sabonete não encontrado.' });
+    const [r] = await pool.query('UPDATE products SET name = ?, sale_price = ?, cost = ? WHERE id = ? AND active = 1',
+      [req.body.name.trim(), req.body.sale_price, costOf(req.body), req.params.id]);
+    if (!r.affectedRows) return res.status(404).json({ error: 'Produto não encontrado.' });
     res.json({ ok: true });
   } catch (e) {
-    if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Já existe outro sabonete com esse nome.' });
+    if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Já existe outro produto com esse nome.' });
     console.error(e); res.status(500).json({ error: 'Não foi possível salvar.' });
   }
 });
