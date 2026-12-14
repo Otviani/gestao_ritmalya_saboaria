@@ -2,28 +2,28 @@
 
 Sistema web de gestão para uma saboaria artesanal, com foco em **controle financeiro e estoque**: quanto entrou, quanto saiu, quanto sobrou de lucro e o que está acabando.
 
-Roda **localmente**, no computador de quem administra o negócio, sem hospedagem. Também abre pelo celular, na mesma rede Wi-Fi.
+Roda **localmente** ou hospedado (por exemplo, no Render com um MySQL na nuvem, como o TiDB Cloud). Também abre pelo celular.
 
 ## Telas
 
 O menu lateral é **fixo** (não rola junto com a página), mostra o nome de quem está logada e a versão do sistema, abre expandido, recolhe para só ícones no computador e vira uma gaveta no celular.
 
-- **Início:** boas-vindas com a logo, atalhos (nova venda, registrar compra, ver estoque), receita, lucro/prejuízo, despesas e compras de matéria-prima do mês, gráfico da receita dos últimos 6 meses, alertas de estoque baixo, mais vendidos do mês e últimas vendas.
+- **Início:** boas-vindas com a logo, atalhos (nova venda, registrar compra, ver estoque), receita, lucro/prejuízo, despesas e compras de matéria-prima do mês, gráfico da receita dos últimos 6 meses, alerta de embalagens acabando, mais vendidos do mês e últimas vendas.
 - **Estoque**, em três abas:
-  - **Sabonetes prontos:** nome, quantidade, custo (digitado direto, sem receita) e preço de venda. Mostra a margem.
+  - **Produtos:** nome, preço de venda e custo **opcional** (digitado direto, sem receita). Não há quantidade em estoque: os sabonetes são feitos por encomenda. A margem aparece quando o custo foi informado.
   - **Matérias-primas:** lista de compras (Data, Item, Quantidade, Valor pago).
   - **Embalagens:** sacolinhas, adesivos etc., com estoque e custo por unidade. Cada compra vira uma **despesa** do mês.
-- **Vendas:** números do mês (receita, custo, despesas, lucro), nova venda (toque no sabonete, quantidade, valor unitário editável, data, embalagens usadas), últimas vendas e despesas do mês.
+- **Vendas:** números do mês (receita, custo, despesas, lucro), nova venda com **vários produtos** (toque em cada um, quantidade e valor unitário editáveis), **nome do cliente** e **forma de pagamento** (Pix, Dinheiro, Cartão ou Outro), ambos opcionais, data, embalagens usadas, últimas vendas e despesas do mês.
 
-Todas as listas têm **Editar** e **Excluir**. Ao editar ou excluir uma venda, sabonetes e embalagens voltam ao estoque.
+Todas as listas têm **Editar** e **Excluir**. Ao editar ou excluir uma venda, as embalagens usadas voltam ao estoque.
 
 ## Como o sistema calcula
 
-- **Lucro do mês** = receita das vendas − custo dos sabonetes vendidos − despesas do mês.
-- **Custo** de cada venda é gravado no dia: mudar o custo do sabonete depois não altera o lucro das vendas antigas.
+- **Lucro do mês** = receita das vendas − custo dos produtos vendidos − despesas do mês. Produto **sem custo informado** entra com custo zero, então o lucro fica maior que o real: o painel avisa (“inclui N vendas sem custo informado”) e a venda mostra a etiqueta “sem custo”.
+- **Custo** de cada venda é gravado no dia: mudar o custo do produto depois não altera o lucro das vendas antigas.
 - **Embalagem numa venda:** cada embalagem escolhida gasta 1 unidade por venda.
 - **Compra de embalagem:** cadastrar uma embalagem nova ou com nome já existente soma ao estoque (custo médio ponderado) e lança a despesa. Editar a quantidade na lista não lança despesa.
-- **Estoque baixo:** sabonetes com 5 unidades ou menos e embalagens com 15 ou menos.
+- **Estoque baixo:** só embalagens, com 15 unidades ou menos.
 
 ## Tecnologias
 
@@ -73,7 +73,17 @@ O banco é **migrado sozinho** na inicialização do servidor, sem apagar nada. 
 - vendas, compras e estoque de sabonetes são preservados;
 - as tabelas antigas de receitas e produções ficam no banco, mas não são mais usadas pelas telas.
 
-Vendas antigas com **vários itens** continuam na lista, mas só podem ser excluídas (para corrigir, exclua e registre de novo).
+### Da 2.0 para a 2.1
+
+- o custo do produto passa a ser opcional (`products.cost` e `sale_items.unit_cost` aceitam vazio); nada é apagado e os custos já cadastrados continuam como estão;
+- o campo de quantidade dos produtos sai da tela e as vendas deixam de exigir estoque de produto (a coluna `products.stock` continua no banco, sem uso);
+- vendas antigas com vários itens agora também podem ser editadas.
+
+A migração é só de acréscimo: a versão anterior continua funcionando com o banco migrado, o que permite atualizar um site no ar sem tirá-lo do ar.
+
+## Banco na nuvem (TiDB Cloud) e hospedagem
+
+O `.env` aceita `DB_PORT` (o TiDB usa `4000`) e `DB_SSL`. Para endereços `*.tidbcloud.com` a conexão segura (SSL) liga sozinha; para outros bancos, use `DB_SSL=true`. No Render, informe as mesmas variáveis do `.env` em *Environment* e configure o *Health Check Path* como `/api/version`. Faça um backup do banco antes de cada atualização.
 
 ## Usando pelo celular
 
@@ -84,7 +94,7 @@ Celular e computador no mesmo Wi-Fi; no celular abra `http://IP-DO-COMPUTADOR:30
 | Tabela | Conteúdo |
 |---|---|
 | `users` | Contas de acesso |
-| `products` | Sabonetes prontos: preço, **custo** e estoque |
+| `products` | Produtos: preço e **custo** (opcional) |
 | `raw_materials`, `purchases`, `purchase_items` | Matérias-primas: nomes e compras (data, quantidade, unidade, valor pago) |
 | `packaging`, `sale_packaging` | Embalagens e quais foram usadas em cada venda |
 | `sales`, `sale_items` | Vendas, com preço e custo gravados no dia |
@@ -113,7 +123,7 @@ Troque o `JWT_SECRET` e a senha da conta inicial. O servidor aceita conexões da
 
 ## Problemas comuns
 
-A tela confere sozinha se o servidor está na mesma versão (mostrada no rodapé do menu, ex.: `versão 2.0.0`). Se forem diferentes, aparece um aviso vermelho no topo. Ao publicar mudanças, mantenha iguais a `version` do `package.json` e a constante `FRONT_VERSION` em `public/js/app.js`.
+A tela confere sozinha se o servidor está na mesma versão (mostrada no rodapé do menu, ex.: `versão 2.1.0`). Se forem diferentes, aparece um aviso vermelho no topo. Ao publicar mudanças, mantenha iguais a `version` do `package.json` e a constante `FRONT_VERSION` em `public/js/app.js`.
 
 | Sintoma | Causa provável |
 |---|---|
