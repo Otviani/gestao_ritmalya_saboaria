@@ -22,6 +22,7 @@ app.use('/api/purchases', require('./routes/purchases'));
 app.use('/api/packaging', require('./routes/packaging'));
 app.use('/api/expenses', require('./routes/expenses'));
 app.use('/api/sales', require('./routes/sales'));
+app.use('/api/reports', require('./routes/reports')); // relatório mensal para automações (chave REPORTS_API_KEY)
 
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Erro inesperado no servidor.' }); });
 

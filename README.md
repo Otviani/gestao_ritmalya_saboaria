@@ -58,8 +58,21 @@ npm run dev              # http://localhost:3000
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Acesso ao MySQL (banco padrão `ritmalya_gestao`) |
 | `JWT_SECRET` | Frase longa e secreta. **Troque por uma só sua** |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Conta criada pelo `npm run db:init`. O nome aparece no menu |
+| `REPORTS_API_KEY` | Opcional. Chave longa e secreta que libera o relatório mensal para automações (ex.: n8n). Sem ela, o relatório fica desativado |
 
 O `.env` não vai para o GitHub (está no `.gitignore`).
+
+## Relatório mensal (para automações)
+
+`GET /api/reports/monthly?month=AAAA-MM` devolve o fechamento do mês em JSON. Sem `month`, traz o **mês anterior** (ideal para rodar no dia 1º). Não usa o login das telas: envie a chave do `.env` no header `X-Api-Key`.
+
+```bash
+curl -H "X-Api-Key: SUA_CHAVE" "https://seu-servidor/api/reports/monthly?month=2026-11"
+```
+
+Traz: receita, custo, despesas, lucro, nº de vendas e ticket médio, comparados com o mês anterior (`variacao_pct`); vendas por produto e produtos sem venda; formas de pagamento; os 10 clientes que mais compraram; despesas e compras de matéria-prima do mês; embalagens com estoque baixo (situação de agora, não do fim do mês); e quantas vendas ficaram sem custo informado (`vendas_sem_custo`, `receita_sem_custo`).
+
+No n8n: nó **HTTP Request** (GET, header `X-Api-Key`). No Render gratuito o servidor pode estar dormindo: aumente o timeout e ative *Retry On Fail*.
 
 ## Atualizando de uma versão antiga
 
