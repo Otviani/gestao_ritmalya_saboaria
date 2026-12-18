@@ -4,6 +4,10 @@ Sistema web de gestão para uma saboaria artesanal, com foco em **controle finan
 
 Roda **localmente** ou hospedado (por exemplo, no Render com um MySQL na nuvem, como o TiDB Cloud). Também abre pelo celular.
 
+![Demonstração do sistema: Início, nova venda com pagamento dividido, lista de vendas e uso no celular](docs/gestao-ritmalya-demo.gif)
+
+▶️ **[Assista ao vídeo completo (2min39)](docs/gestao-ritmalya-demo.mp4)** com todas as telas e funcionalidades. Gravado com dados fictícios.
+
 ## Telas
 
 O menu lateral é **fixo** (não rola junto com a página), mostra o nome de quem está logada e a versão do sistema, abre expandido, recolhe para só ícones no computador e vira uma gaveta no celular.
