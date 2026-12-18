@@ -1,4 +1,4 @@
-const FRONT_VERSION = '2.1.0'; // mantenha igual à versão do package.json
+const FRONT_VERSION = '2.2.0'; // mantenha igual à versão do package.json
 if (!session.token) location.href = '/login.html';
 $('#who').textContent = session.user?.name || '';
 $('#ver').textContent = 'versão ' + FRONT_VERSION;

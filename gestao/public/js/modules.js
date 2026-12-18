@@ -9,15 +9,30 @@ const onTable = (sel, handlers) => { $(sel).onclick = guard(async e => {
 }); };
 const askDelete = what => confirm(`Excluir ${what}? Essa ação não pode ser desfeita.`);
 
+// ---- pesquisa: ignora maiúsculas e acentos; cada palavra digitada precisa aparecer na linha
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const matches = (text, q) => { const t = norm(text); return norm(q).split(/\s+/).filter(Boolean).every(w => t.includes(w)); };
+// mostra só as linhas (tr[data-row]) que batem com a pesquisa; limit: sem pesquisa, quantas linhas mostrar
+function filterRows(tbody, q, limit = Infinity) {
+  tbody.querySelector('tr.nores')?.remove();
+  q = q.trim();
+  const rows = [...tbody.querySelectorAll('tr[data-row]')];
+  let found = 0;
+  rows.forEach(tr => { const ok = !q || matches(tr.textContent, q); tr.hidden = !ok || (!q && found >= limit); if (ok) found++; });
+  if (q && rows.length && !found) {
+    tbody.insertAdjacentHTML('beforeend', `<tr class="nores"><td colspan="${tbody.closest('table').tHead.rows[0].cells.length}">Nenhum resultado para “${esc(q)}”.</td></tr>`);
+  }
+}
+
 let products = [], packs = [], purchases = [], dash = null;
 
 /* ======================== ESTOQUE ======================== */
 const TAB = {
-  sab: { title: 'Cadastro de produto', hint: 'Só o nome e o preço são obrigatórios. O custo é opcional e ela faz por encomenda, então não há quantidade em estoque.', nameLabel: 'Nome', ph: 'Ex.: Kit de natal',
+  sab: { search: 'Pesquisar produtos', title: 'Cadastro de produto', hint: 'Só o nome e o preço são obrigatórios. O custo é opcional e ela faz por encomenda, então não há quantidade em estoque.', nameLabel: 'Nome', ph: 'Ex.: Kit de natal',
          aLabel: 'Custo (R$, opcional)', bLabel: 'Preço de venda (R$)', showB: true, showWhen: false, showQty: false, add: 'Adicionar' },
-  mat: { title: 'Registrar compra', hint: 'Cada linha é uma compra: data, item, quantidade e valor pago.', nameLabel: 'Item', ph: 'Ex.: Base glicerinada',
+  mat: { search: 'Pesquisar compras (item ou data)', title: 'Registrar compra', hint: 'Cada linha é uma compra: data, item, quantidade e valor pago.', nameLabel: 'Item', ph: 'Ex.: Base glicerinada',
          aLabel: 'Unidade (g, ml, kg)', bLabel: 'Valor pago (R$)', showB: true, showWhen: true, showQty: true, add: 'Registrar compra' },
-  emb: { title: 'Cadastro rápido', hint: 'Cada compra de embalagem ou adesivo entra como despesa do mês, e o estoque baixa quando ela escolhe a embalagem numa venda. Se o nome já existir, a compra é somada ao estoque.',
+  emb: { search: 'Pesquisar embalagens', title: 'Cadastro rápido', hint: 'Cada compra de embalagem ou adesivo entra como despesa do mês, e o estoque baixa quando ela escolhe a embalagem numa venda. Se o nome já existir, a compra é somada ao estoque.',
          nameLabel: 'Nome', ph: 'Ex.: Sacolinha kraft G', aLabel: 'Custo por unidade (R$)', bLabel: '', showB: false, showWhen: false, showQty: true, add: 'Adicionar' }
 };
 const sf = $('#stockForm'), E = n => sf.elements[n];
@@ -42,6 +57,7 @@ function paintStockForm() {
 function setTab(tab) {
   stockTab = tab;
   document.querySelectorAll('.stab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#stockSearch').value = ''; $('#stockSearch').placeholder = TAB[tab].search; $('#stockSearch').setAttribute('aria-label', TAB[tab].search);
   resetStockForm();
 }
 document.querySelectorAll('.stab').forEach(b => b.onclick = () => { setTab(b.dataset.tab); loadStock(); });
@@ -76,9 +92,11 @@ const loadStock = guard(async () => {
   }
   $('#stockHead').innerHTML = head(heads);
   $('#stockRows').innerHTML = rows.length
-    ? rows.map(r => `<tr>${r.cells.map(cell).join('')}${actions(r.id)}</tr>`).join('')
+    ? rows.map(r => `<tr data-row>${r.cells.map(cell).join('')}${actions(r.id)}</tr>`).join('')
     : `<tr><td colspan="${heads.length}">Nada cadastrado nesta aba ainda. Use o formulário acima.</td></tr>`;
+  filterRows($('#stockRows'), $('#stockSearch').value);
 });
+$('#stockSearch').oninput = () => filterRows($('#stockRows'), $('#stockSearch').value);
 
 onTable('#stockRows', {
   edit: id => {
@@ -117,22 +135,52 @@ loaders.stock = async (o = {}) => { if (o.tab) setTab(o.tab); else resetStockFor
 
 /* ======================== VENDAS ======================== */
 // Uma venda pode ter vários produtos (cart). Cliente e forma de pagamento são opcionais.
+// pays: formas de pagamento escolhidas; com mais de uma, cada uma tem seu valor (amount, texto digitado)
 const PAYS = ['Pix', 'Dinheiro', 'Cartão', 'Outro'];
-let cart = [], pay = null, packSel = new Set(), editingSale = null, sales = [], expenses = [], editingExp = null;
+const FOLD = 10; // acima disso, a lista de vendas pode ser recolhida
+let cart = [], pays = [], packSel = new Set(), editingSale = null, sales = [], expenses = [], editingExp = null, salesOpen = false;
+const pickQ = $('#pickSearch');
 const dateEl = $('#saleDate'), custEl = $('#saleCustomer');
 const priceStr = v => String(v).replace('.', ',');
 const cartTotal = () => cart.reduce((t, c) => t + c.quantity * (parse(c.price) || 0), 0);
 
+const pickList = () => products.filter(x => matches(x.name, pickQ.value));
+function paintPicks() {
+  const list = pickList(), q = pickQ.value.trim();
+  $('#picks').innerHTML = list.map(x => `<button class="pick sm${cart.some(c => c.product_id === x.id) ? ' on' : ''}" data-id="${x.id}"><strong>${esc(x.name)}</strong><br><span class="muted-sm">${brl(x.sale_price)}</span></button>`).join('')
+    || (products.length ? `<p class="hint">Nenhum produto com “${esc(q)}”.</p>` : '<p class="hint">Cadastre os produtos na aba Estoque para vender.</p>');
+}
+// ---- formas de pagamento: com mais de uma, pede o valor de cada (a que ficar em branco recebe o que falta)
+const r2 = v => Math.round(v * 100) / 100;
+const payAmount = p => String(p.amount).trim() === '' ? null : parse(p.amount);
+function paintPay() {
+  $('#payPicks').innerHTML = PAYS.map(p => `<button class="pick sm${pays.some(x => x.method === p) ? ' on' : ''}" data-p="${p}">${p}</button>`).join('');
+  const box = $('#paySplit'); box.hidden = pays.length < 2;
+  box.innerHTML = pays.length < 2 ? '' : pays.map((p, i) => `<div class="prow"><label for="pay${i}">Valor em ${p.method} (R$)</label><input id="pay${i}" data-i="${i}" inputmode="decimal" placeholder="0,00" value="${esc(p.amount)}"></div>`).join('')
+    + '<div class="left" id="payLeft" aria-live="polite"></div>';
+  payLeft();
+}
+function payLeft() {
+  const el = $('#payLeft'); if (!el) return;
+  const total = cartTotal(), blanks = pays.filter(p => payAmount(p) === null);
+  const rest = r2(total - pays.reduce((t, p) => t + (payAmount(p) || 0), 0));
+  let text, cls = '';
+  if (blanks.length === 1) { text = rest > 0 ? `${brl(rest)} vai em ${blanks[0].method} (o que falta).` : 'Os outros valores já cobrem o total da venda.'; cls = rest > 0 ? 'good' : 'bad'; }
+  else if (blanks.length) text = `Informe quanto foi pago em cada forma. Total da venda: ${brl(total)}.`;
+  else if (rest === 0) { text = 'Os valores batem com o total da venda.'; cls = 'good'; }
+  else { text = rest > 0 ? `Faltam ${brl(rest)} para o total da venda.` : `Passou ${brl(-rest)} do total da venda.`; cls = 'bad'; }
+  el.textContent = text; el.className = 'left ' + cls;
+  pays.forEach((p, i) => { const inp = $('#pay' + i); if (inp) inp.placeholder = blanks.length === 1 && blanks[0] === p && rest > 0 ? priceStr(rest.toFixed(2)) : '0,00'; });
+}
 function paintSale() {
-  $('#picks').innerHTML = products.map(x => `<button class="pick sm${cart.some(c => c.product_id === x.id) ? ' on' : ''}" data-id="${x.id}"><strong>${esc(x.name)}</strong><br><span class="muted-sm">${brl(x.sale_price)}</span></button>`).join('')
-    || '<p class="hint">Cadastre os produtos na aba Estoque para vender.</p>';
+  paintPicks();
   $('#saleCart').innerHTML = cart.length ? cart.map((c, i) => `<div class="scart-row">
       <div class="nm"><strong>${esc(c.name)}</strong></div>
       <div class="ctl"><button class="step" data-a="dec" data-i="${i}" aria-label="Diminuir">−</button><strong class="q">${c.quantity}</strong><button class="step" data-a="inc" data-i="${i}" aria-label="Aumentar">+</button></div>
       <label class="muted-sm">Valor unitário (R$)<br><input class="pr" data-i="${i}" inputmode="decimal" value="${esc(c.price)}"></label>
       <div class="ctl"><button class="mini danger" data-a="rm" data-i="${i}">Remover</button></div></div>`).join('')
     : '<div class="scart-empty">Nenhum item ainda.</div>';
-  $('#payPicks').innerHTML = PAYS.map(p => `<button class="pick sm${pay === p ? ' on' : ''}" data-p="${p}">${p}</button>`).join('');
+  paintPay();
   $('#packPicks').innerHTML = packs.map(x => `<button class="pick sm${packSel.has(x.id) ? ' on' : ''}" data-id="${x.id}">${esc(x.name)}<br><span class="muted-sm">${num(x.stock)} em estoque</span></button>`).join('')
     || '<p class="hint">Nenhuma embalagem cadastrada.</p>';
   $('#saleTotal').textContent = brl(cartTotal());
@@ -141,13 +189,20 @@ function paintSale() {
   $('#saleHint').textContent = !products.length ? 'Você ainda não cadastrou nenhum produto. Cadastre na aba Estoque antes de vender.' : '';
 }
 function resetSale() {
-  cart = []; pay = null; packSel = new Set(); editingSale = null; custEl.value = ''; dateEl.value = today(); paintSale();
+  cart = []; pays = []; packSel = new Set(); editingSale = null; custEl.value = ''; dateEl.value = today(); pickQ.value = ''; paintSale();
 }
-$('#picks').onclick = e => {
-  const b = e.target.closest('.pick'); if (!b) return;
-  const p = products.find(x => x.id === +b.dataset.id), c = cart.find(x => x.product_id === p.id);
+function addToCart(p) {
+  const c = cart.find(x => x.product_id === p.id);
   if (c) c.quantity++; else cart.push({ product_id: p.id, name: p.name, quantity: 1, price: priceStr(p.sale_price) });
   $('#msg').textContent = ''; paintSale();
+}
+$('#picks').onclick = e => { const b = e.target.closest('.pick'); if (b) addToCart(products.find(x => x.id === +b.dataset.id)); };
+pickQ.oninput = paintPicks;
+// Enter na pesquisa adiciona o primeiro produto encontrado e limpa a pesquisa
+pickQ.onkeydown = e => {
+  if (e.key !== 'Enter') return; e.preventDefault();
+  const first = pickQ.value.trim() && pickList()[0]; if (!first) return;
+  pickQ.value = ''; addToCart(first);
 };
 $('#saleCart').onclick = e => {
   const b = e.target.closest('button[data-a]'); if (!b) return; const i = +b.dataset.i;
@@ -156,14 +211,28 @@ $('#saleCart').onclick = e => {
   else cart.splice(i, 1);
   paintSale();
 };
-$('#saleCart').oninput = e => { const el = e.target.closest('input.pr'); if (!el) return; cart[+el.dataset.i].price = el.value; $('#saleTotal').textContent = brl(cartTotal()); };
-$('#payPicks').onclick = e => { const b = e.target.closest('.pick'); if (!b) return; pay = pay === b.dataset.p ? null : b.dataset.p; paintSale(); };
+$('#saleCart').oninput = e => { const el = e.target.closest('input.pr'); if (!el) return; cart[+el.dataset.i].price = el.value; $('#saleTotal').textContent = brl(cartTotal()); payLeft(); };
+$('#payPicks').onclick = e => {
+  const b = e.target.closest('.pick'); if (!b) return; const m = b.dataset.p;
+  pays = pays.some(x => x.method === m) ? pays.filter(x => x.method !== m) : [...pays, { method: m, amount: '' }];
+  if (pays.length < 2) pays.forEach(x => { x.amount = ''; }); // uma forma só recebe o total
+  paintPay();
+};
+$('#paySplit').oninput = e => { const el = e.target.closest('input[data-i]'); if (!el) return; pays[+el.dataset.i].amount = el.value; payLeft(); };
 $('#packPicks').onclick = e => { const b = e.target.closest('.pick'); if (!b) return; const id = +b.dataset.id; packSel.has(id) ? packSel.delete(id) : packSel.add(id); paintSale(); };
 $('#saleCancel').onclick = resetSale;
 
 $('#saleSave').onclick = guard(async () => {
   if (!cart.length) return say('Adicione pelo menos um produto à venda.', false);
-  const body = { sold_at: dateEl.value || today(), customer: custEl.value.trim(), payment_method: pay || '', packaging: [...packSel],
+  const payments = pays.map(p => ({ method: p.method, amount: pays.length > 1 ? payAmount(p) : '' }));
+  if (payments.length > 1) {
+    const blanks = payments.filter(p => p.amount === null);
+    const rest = r2(cartTotal() - payments.reduce((t, p) => t + (p.amount || 0), 0));
+    if (blanks.length > 1) return say('Informe quanto foi pago em cada forma de pagamento (pode deixar só uma em branco).', false);
+    if (blanks.length === 1) { if (!(rest > 0)) return say('Os outros valores já cobrem o total: desmarque a forma de pagamento que ficou em branco ou ajuste os valores.', false); blanks[0].amount = rest; }
+    else if (rest !== 0) return say(rest > 0 ? `Os valores das formas de pagamento estão faltando ${brl(rest)} para o total da venda.` : `Os valores das formas de pagamento passaram ${brl(-rest)} do total da venda.`, false);
+  }
+  const body = { sold_at: dateEl.value || today(), customer: custEl.value.trim(), payments, packaging: [...packSel],
     items: cart.map(c => ({ product_id: c.product_id, quantity: c.quantity, unit_price: String(c.price).trim() === '' ? '' : parse(c.price) })) };
   const n = cart.reduce((t, c) => t + c.quantity, 0), total = brl(cartTotal()), wasEditing = !!editingSale;
   await api('/sales' + (editingSale ? '/' + editingSale : ''), { method: editingSale ? 'PUT' : 'POST', body });
@@ -175,7 +244,9 @@ onTable('#saleRows', {
   edit: id => {
     const s = sales.find(x => x.id === id); resetSale();
     editingSale = id; cart = s.items.map(i => ({ product_id: i.product_id, name: i.name, quantity: i.quantity, price: priceStr(i.unit_price) }));
-    pay = PAYS.includes(s.payment_method) ? s.payment_method : null; custEl.value = s.customer || ''; dateEl.value = s.sold_at.slice(0, 10);
+    const ps = (s.payments || []).filter(p => PAYS.includes(p.method));
+    pays = ps.map(p => ({ method: p.method, amount: ps.length > 1 ? priceStr(p.amount) : '' }));
+    custEl.value = s.customer || ''; dateEl.value = s.sold_at.slice(0, 10);
     packSel = new Set(s.packaging.map(k => k.packaging_id).filter(pid => packs.some(p => p.id === pid)));
     paintSale(); $('#sales').scrollIntoView({ behavior: 'smooth' });
   },
@@ -211,15 +282,34 @@ const loadSales = guard(async () => {
     kpi('Despesas (embalagens e adesivos)', brl(dash.despesas_mes)) + kpi(prejuizo ? 'Prejuízo do mês' : 'Lucro do mês', brl(dash.lucro_mes), prejuizo, semCusto(dash.vendas_sem_custo));
   $('#saleRows').innerHTML = sales.length ? sales.map(s => {
     const itens = s.items.map(i => `${i.quantity}× ${esc(i.name)}`).join(' + ');
-    const extra = [s.customer, s.payment_method].filter(Boolean).map(esc).join(' · ');
-    return `<tr>${[dateH(s.sold_at), { t: s.customer || '—', hs: 1 }, { h: itens + (extra ? `<small class="muted-sm show-sm">${extra}</small>` : '') }, { t: s.payment_method || '—', hs: 1 }, { t: brl(s.total) },
+    const ps = s.payments || [], payTxt = ps.length > 1 ? ps.map(p => `${p.method} ${brl(p.amount)}`).join(' + ') : s.payment_method;
+    const extra = [s.customer, payTxt].filter(Boolean).map(esc).join(' · ');
+    return `<tr data-row>${[dateH(s.sold_at), { t: s.customer || '—', hs: 1 }, { h: itens + (extra ? `<small class="muted-sm show-sm">${extra}</small>` : '') }, { t: payTxt || '—', hs: 1 }, { t: brl(s.total) },
       { h: esc(brl(s.profit)) + (s.no_cost ? '<span class="chip">sem custo</span>' : ''), hs: 1 }].map(cell).join('')}${actions(s.id)}</tr>`;
   }).join('') : '<tr><td colspan="7">Nenhuma venda registrada ainda.</td></tr>';
-  $('#expRows').innerHTML = expenses.length ? expenses.map(x => `<tr>${[dateH(x.spent_at), { t: x.description }, { t: brl(x.amount) }].map(cell).join('')}${actions(x.id)}</tr>`).join('')
+  $('#expRows').innerHTML = expenses.length ? expenses.map(x => `<tr data-row>${[dateH(x.spent_at), { t: x.description }, { t: brl(x.amount) }].map(cell).join('')}${actions(x.id)}</tr>`).join('')
     : '<tr><td colspan="4">Nenhuma despesa neste mês.</td></tr>';
+  paintSalesList(); filterRows($('#expRows'), $('#expSearch').value);
   if (!dateEl.value) dateEl.value = today();
   paintSale();
 });
+// Lista de vendas: com mais de FOLD (10) vendas, mostra só as 10 mais recentes até ela pedir "Ver todas".
+// Pesquisando, mostra todas as que batem.
+function paintSalesList() {
+  const q = $('#saleSearch').value.trim(), many = sales.length > FOLD && !q;
+  filterRows($('#saleRows'), q, salesOpen ? Infinity : FOLD);
+  const [top, foot] = document.querySelectorAll('#salesCard [data-fold]');
+  top.hidden = !many || !salesOpen; top.textContent = 'Recolher ▲';
+  foot.hidden = !many; foot.textContent = salesOpen ? 'Recolher lista ▲' : `Ver todas as ${sales.length} vendas ▼`;
+  foot.parentElement.hidden = !many;
+  [top, foot].forEach(b => b.setAttribute('aria-expanded', salesOpen));
+}
+document.querySelectorAll('#salesCard [data-fold]').forEach(b => b.onclick = () => {
+  salesOpen = !salesOpen; paintSalesList();
+  if (!salesOpen && $('#salesCard').getBoundingClientRect().top < 0) $('#salesCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('#saleSearch').oninput = paintSalesList;
+$('#expSearch').oninput = () => filterRows($('#expRows'), $('#expSearch').value);
 loaders.sales = async () => { resetSale(); await loadSales(); };
 
 // ---- ao abrir o sistema

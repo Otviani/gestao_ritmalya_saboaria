@@ -80,7 +80,10 @@
           <datalist id="itemNames"></datalist>
           <datalist id="units"><option value="g"><option value="kg"><option value="ml"><option value="l"><option value="un"></datalist>
         </div>
-        <div class="card"><div class="table-wrap"><table><thead id="stockHead"></thead><tbody id="stockRows"></tbody></table></div></div>
+        <div class="card">
+          <label class="tsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="stockSearch" placeholder="Pesquisar produtos" aria-label="Pesquisar produtos" autocomplete="off"></label>
+          <div class="table-wrap"><table><thead id="stockHead"></thead><tbody id="stockRows"></tbody></table></div>
+        </div>
       </section>
 
       <!-- ===== VENDAS ===== -->
@@ -92,12 +95,14 @@
           <div class="card newsale">
             <h2 id="saleTitle">Nova venda</h2>
             <div class="msg err" id="saleHint" role="status"></div>
-            <div class="picks two" id="picks"></div>
+            <label class="tsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="pickSearch" placeholder="Pesquisar produto para adicionar" aria-label="Pesquisar produto para adicionar" autocomplete="off"></label>
+            <div class="picks two scroll" id="picks"></div>
             <p class="hint" style="margin-top:16px">Itens desta venda</p>
             <div id="saleCart" class="scart"></div>
             <label class="field" style="margin-top:16px"><span>Nome do cliente (opcional)</span><input id="saleCustomer" maxlength="120" autocomplete="off" placeholder="Ex.: Mariana"></label>
-            <p class="hint">Forma de pagamento (opcional)</p>
+            <p class="hint">Forma de pagamento (opcional). Se a cliente dividiu, toque em mais de uma.</p>
             <div class="picks two" id="payPicks"></div>
+            <div class="paysplit" id="paySplit" hidden></div>
             <div class="two" style="margin-top:14px">
               <label class="field"><span>Data</span><input id="saleDate" type="date"></label>
             </div>
@@ -107,10 +112,12 @@
             <div class="form-actions"><button class="btn red" id="saleSave">Registrar venda</button><button class="btn outline" type="button" id="saleCancel" hidden>Cancelar</button></div>
           </div>
           <div class="salecol">
-            <div class="card"><h2>Últimas vendas</h2>
+            <div class="card" id="salesCard"><div class="card-head"><h2>Últimas vendas</h2><button class="mini fold" type="button" data-fold hidden></button></div>
+              <label class="tsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="saleSearch" placeholder="Pesquisar por cliente, produto, data ou pagamento" aria-label="Pesquisar por cliente, produto, data ou pagamento" autocomplete="off"></label>
               <div class="table-wrap"><table>
                 <thead><tr><th>Data</th><th class="hide-sm">Cliente</th><th>Itens</th><th class="hide-sm">Pagamento</th><th>Valor</th><th class="hide-sm">Lucro</th><th>Ações</th></tr></thead>
-                <tbody id="saleRows"></tbody></table></div></div>
+                <tbody id="saleRows"></tbody></table></div>
+              <div class="fold-foot"><button class="mini fold" type="button" data-fold hidden></button></div></div>
             <div class="card"><h2>Despesas do mês</h2>
               <form class="qform" id="expForm" hidden novalidate style="grid-template-columns:2fr 1fr 1fr auto;margin-bottom:12px">
                 <label class="field"><span>Descrição</span><input name="d"></label>
@@ -118,6 +125,7 @@
                 <label class="field"><span>Data</span><input name="t" type="date"></label>
                 <div class="form-actions"><button class="btn red">Salvar</button><button class="btn outline" type="button" id="expCancel">Cancelar</button></div>
               </form>
+              <label class="tsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="expSearch" placeholder="Pesquisar despesas" aria-label="Pesquisar despesas" autocomplete="off"></label>
               <div class="table-wrap"><table>
                 <thead><tr><th>Data</th><th>Descrição</th><th>Valor</th><th>Ações</th></tr></thead>
                 <tbody id="expRows"></tbody></table></div></div>

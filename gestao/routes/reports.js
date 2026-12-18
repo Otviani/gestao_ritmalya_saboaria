@@ -86,12 +86,18 @@ router.get('/monthly', apiKey, async (req, res) => {
       `SELECT name FROM products WHERE active = 1 AND id NOT IN (
          SELECT si.product_id FROM sale_items si JOIN sales s ON s.id = si.sale_id
           WHERE s.sold_at >= ? AND s.sold_at < ?) ORDER BY name`, p);
+    // uma venda pode ter várias formas (sale_payments, desde a 2.2); vendas antigas só têm sales.payment_method
     const [pagamentos] = await pool.query(
-      `SELECT COALESCE(NULLIF(s.payment_method, ''), 'Não informado') AS forma, COUNT(DISTINCT s.id) AS vendas,
-              SUM(si.quantity * si.unit_price) AS valor
-         FROM sales s JOIN sale_items si ON si.sale_id = s.id
-        WHERE s.sold_at >= ? AND s.sold_at < ?
-        GROUP BY forma ORDER BY valor DESC`, p);
+      `SELECT forma, COUNT(DISTINCT sale_id) AS vendas, SUM(valor) AS valor FROM (
+         SELECT sp.sale_id, sp.method AS forma, sp.amount AS valor
+           FROM sale_payments sp JOIN sales s ON s.id = sp.sale_id
+          WHERE s.sold_at >= ? AND s.sold_at < ?
+         UNION ALL
+         SELECT s.id, COALESCE(NULLIF(s.payment_method, ''), 'Não informado'), SUM(si.quantity * si.unit_price)
+           FROM sales s JOIN sale_items si ON si.sale_id = s.id
+          WHERE s.sold_at >= ? AND s.sold_at < ? AND NOT EXISTS (SELECT 1 FROM sale_payments sp WHERE sp.sale_id = s.id)
+          GROUP BY s.id, s.payment_method
+       ) f GROUP BY forma ORDER BY valor DESC`, [...p, ...p]);
     const [clientes] = await pool.query(
       `SELECT TRIM(s.customer) AS cliente, COUNT(DISTINCT s.id) AS compras, SUM(si.quantity * si.unit_price) AS valor
          FROM sales s JOIN sale_items si ON si.sale_id = s.id

@@ -35,6 +35,14 @@ async function migrate(db) {
     FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE CASCADE,
     FOREIGN KEY (packaging_id) REFERENCES packaging(id)
   )`);
+  // 2.2: uma venda pode ser paga com mais de uma forma (ex.: parte em dinheiro, parte no Pix)
+  await db.query(`CREATE TABLE IF NOT EXISTS sale_payments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sale_id INT NOT NULL,
+    method VARCHAR(20) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE CASCADE
+  )`);
 }
 
 module.exports = { migrate };

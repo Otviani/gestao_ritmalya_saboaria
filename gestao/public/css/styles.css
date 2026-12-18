@@ -353,3 +353,22 @@ html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; } /* clip n√
 .kpi em { display: block; font-style: normal; font-size: .78rem; color: var(--muted); margin-top: 4px; font-weight: 600; }
 .show-sm { display: none; }
 @media (max-width: 860px) { .show-sm { display: block; } }
+/* ---------- 2.2: pesquisa nas tabelas, lista de vendas recolh√≠vel, pagamento dividido ---------- */
+.tsearch { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--line); border-radius: 8px; padding: 0 10px; background: #fff; margin: 0 0 12px; }
+.tsearch:focus-within { border-color: var(--green); }
+.tsearch svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+.tsearch input { border: 0; outline: none; background: none; padding: 9px 0; width: 100%; min-width: 0; }
+.newsale .tsearch { margin-bottom: 8px; }
+.picks.scroll { max-height: 290px; overflow-y: auto; padding-right: 2px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.card-head h2 { margin: 0; }
+.fold-foot { display: flex; justify-content: center; margin-top: 10px; }
+.fold-foot:has(.fold[hidden]) { display: none; }
+.mini.fold { color: var(--green); border-color: var(--green); font-weight: 700; white-space: nowrap; }
+.paysplit { display: grid; gap: 8px; margin-top: 10px; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.paysplit .prow { display: grid; grid-template-columns: minmax(0, 1fr) 120px; align-items: center; gap: 10px; }
+.paysplit input { border: 1.5px solid var(--line); border-radius: 8px; padding: 7px 8px; background: #fff; min-width: 0; }
+.paysplit input:focus { border-color: var(--green); outline: none; }
+.paysplit .left { font-size: .88rem; color: var(--muted); }
+.paysplit .left.bad { color: var(--hibiscus-deep); font-weight: 700; }
+.paysplit .left.good { color: var(--green); font-weight: 700; }
